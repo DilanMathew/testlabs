@@ -187,6 +187,12 @@ check(cat["DENGUE"]["price"] == 1300 and "ELISA" in cat["DENGUE"]["name"] and ca
 lft_params = [r[0] for r in connect().execute(
     "select p.name from parameters p join tests t on t.id=p.test_id where t.code='LFT' order by p.sort_order")]
 check(lft_params[-1] == "Gamma GT (GGT)" and len(lft_params) == 10, "GGT included in LFT")
+from balaji.ranges import range_text as _rt
+wbc = connect().execute("select ref_low, ref_high from parameters where name='Total W.B.C. Count' limit 1").fetchone()
+plt = connect().execute("select ref_low, ref_high from parameters where name='Platelet Count' limit 1").fetchone()
+check(_rt(*wbc) == "Upto 10,000" and _rt(*plt) == "1,25,000 - 5,00,000", "WBC and platelet ranges as given by the lab")
+check(connect().execute("select count(*) from parameters where name like 'E.S.R.%' and ref_high is not null").fetchone()[0] == 0
+      and cat["MANTOUX"]["report_note"] == "", "no range for ESR and Mantoux")
 check(range_text(0.2, 1.0) == "0.2 - 1.0" and range_text(150000, 450000) == "1,50,000 - 4,50,000" and range_text(None, 37) == "Upto 37",
       "ranges printed like the lab's forms")
 post(adm, "/logout", {}, page="/"); check(adm.get("/visits").status_code == 302, "logout works")

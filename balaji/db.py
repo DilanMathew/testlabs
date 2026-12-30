@@ -325,6 +325,15 @@ def upgrade_catalog(conn, from_version):
         conn.execute("UPDATE tests SET price=600, name='Blood Picture (Peripheral Smear) - by Pathologist' "
                      "WHERE code='BPIC'")
         conn.execute("UPDATE tests SET price=1300, name='Dengue (IgG / IgM / NS1 Ag) - ELISA' WHERE code='DENGUE'")
+    if v < 4:
+        # Lab's own ranges: WBC upto 10,000; platelets 1,25,000 - 5,00,000; no range for ESR and Mantoux
+        conn.execute("""UPDATE parameters SET ref_low=NULL, ref_high=10000, ref_low_f=NULL, ref_high_f=NULL
+                        WHERE name='Total W.B.C. Count'""")
+        conn.execute("""UPDATE parameters SET ref_low=125000, ref_high=500000, ref_low_f=NULL, ref_high_f=NULL
+                        WHERE name='Platelet Count'""")
+        conn.execute("""UPDATE parameters SET ref_low=NULL, ref_high=NULL, ref_low_f=NULL, ref_high_f=NULL, ref_text=''
+                        WHERE name LIKE 'E.S.R.%'""")
+        conn.execute("UPDATE tests SET report_note='' WHERE code='MANTOUX'")
 
 
 def seed_catalog(conn):

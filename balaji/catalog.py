@@ -24,7 +24,7 @@ A test's "note" is printed under its results. Lines containing " | " form a smal
 (first line = header); other lines print as a bold caption; a blank line starts a new table.
 """
 
-CATALOG_VERSION = "3"
+CATALOG_VERSION = "4"
 
 SECTION_ORDER = ["Haematology", "Biochemistry", "Serology", "Thyroid", "Fertility Hormones",
                  "Tumour Markers", "Vitamins", "Clinical Pathology"]
@@ -173,8 +173,6 @@ Desirable | < 200 | > 35 | < 130 | < 160
 Normal Risk | 200-220 | 20-35 | 130-160 | 160-350
 High Risk | > 220 | < 20 | > 160 | > 350"""
 
-MANTOUX_NOTE = ("Read 48-72 hours after the test. Induration < 5 mm: Negative;  5-9 mm: Doubtful;  "
-                "10 mm or more: Positive (5 mm is significant in high-risk patients).")
 WIDAL_NOTE = ("A titre of 1:80 or more for 'O' and 1:160 or more for 'H' is generally considered significant. "
               "A rising titre in a repeat sample after 7-10 days is more reliable.")
 
@@ -183,7 +181,7 @@ WIDAL_NOTE = ("A titre of 1:80 or more for 'O' and 1:160 or more for 'H' is gene
 TESTS = [
     # ===================================================== HAEMATOLOGY
     ("CBC", "Complete Blood Count (CBC)", "Haematology", "EDTA Whole Blood", 500, 0, [
-        P("Total W.B.C. Count", "cells/cu mm", 4000, 11000),                       # VERIFY
+        P("Total W.B.C. Count", "cells/cu mm", None, 10000),                       # lab: upto 10,000
         P("Neutrophils", "%", 40, 75),
         P("Lymphocytes", "%", 20, 45),
         P("Eosinophils", "%", 1, 6),
@@ -195,13 +193,13 @@ TESTS = [
         P("M.C.V.", "fl", 82, 93),
         P("M.C.H.", "pg", 27, 32),
         P("M.C.H.C.", "g/dl", 31, 35),
-        P("Platelet Count", "/cu mm", 150000, 450000),                              # VERIFY
+        P("Platelet Count", "/cu mm", 125000, 500000),                              # lab: 1.25 - 5 lakh
     ], ""),
     ("HB", "Haemoglobin", "Haematology", "EDTA Whole Blood", 150, 0, [
         P("Haemoglobin", "gms%", 13.0, 17.0, 12.0, 15.0),
     ], ""),
     ("TCDC", "Total & Differential Count (TC, DC)", "Haematology", "EDTA Whole Blood", 150, 0, [
-        P("Total W.B.C. Count", "cells/cu mm", 4000, 11000),
+        P("Total W.B.C. Count", "cells/cu mm", None, 10000),
         P("Neutrophils", "%", 40, 75),
         P("Lymphocytes", "%", 20, 45),
         P("Eosinophils", "%", 1, 6),
@@ -212,7 +210,7 @@ TESTS = [
         P("Total R.B.C. Count", "million/cu mm", 4.5, 5.5, 3.8, 4.8),
     ], ""),
     ("PLT", "Platelet Count", "Haematology", "EDTA Whole Blood", 150, 0, [
-        P("Platelet Count", "/cu mm", 150000, 450000),
+        P("Platelet Count", "/cu mm", 125000, 500000),
     ], ""),
     ("PCV", "P.C.V. & Red Cell Indices", "Haematology", "EDTA Whole Blood", 150, 0, [
         P("P.C.V.", "%", 42, 52, 36, 48),
@@ -221,8 +219,8 @@ TESTS = [
         P("M.C.H.C.", "g/dl", 31, 35),
     ], ""),
     ("ESR", "E.S.R. (Westergren)", "Haematology", "EDTA Whole Blood", 60, 0, [
-        P("E.S.R. - 30 mts", "mm"),                                                 # no standard range
-        P("E.S.R. - 60 mts", "mm", 0, 15, 0, 20),                                   # VERIFY
+        P("E.S.R. - 30 mts", "mm"),                                                 # lab: no range
+        P("E.S.R. - 60 mts", "mm"),                                                 # lab: no range
     ], ""),
     ("AEC", "Absolute Eosinophil Count", "Haematology", "EDTA Whole Blood", 250, 0, [
         P("Absolute Eosinophil Count", "/cu mm", None, 500),                        # VERIFY
@@ -263,7 +261,7 @@ TESTS = [
         P("Test Given On"),
         P("Result Read On"),
         P("Induration", "mm"),
-    ], MANTOUX_NOTE),
+    ], ""),                                                                         # lab: no range
 
     # ===================================================== BIOCHEMISTRY
     ("FBS", "Blood Sugar - Fasting", "Biochemistry", "Fluoride Plasma", 50, 1, [
