@@ -287,6 +287,8 @@ def init_db():
     have_tests = conn.execute("SELECT COUNT(*) FROM tests").fetchone()[0]
     version = (conn.execute("SELECT value FROM settings WHERE key='catalog_version'").fetchone() or [None])[0]
     no_visits = conn.execute("SELECT COUNT(*) FROM visits").fetchone()[0] == 0
+    if have_tests and not no_visits and version != catalog.CATALOG_VERSION:
+        upgrade_catalog(conn, version)
     if not have_tests or (version != catalog.CATALOG_VERSION and no_visits):
         # New install, or an install that has not been used yet: load the current test list.
         # (Once patients exist the catalog is never replaced automatically.)
@@ -299,6 +301,30 @@ def init_db():
                  "ON CONFLICT(key) DO UPDATE SET value=excluded.value", (catalog.CATALOG_VERSION,))
     conn.commit()
     conn.close()
+
+
+def upgrade_catalog(conn, from_version):
+    """For installs already in use: apply only the specific catalog changes of each version.
+    Prices, ranges, doctors etc. that the lab changed themselves are left alone."""
+    v = int(from_version or 0)
+    if v < 3:
+        # Gamma GT added to the LFT and as its own test
+        lft = conn.execute("SELECT id FROM tests WHERE code='LFT'").fetchone()
+        if lft and not conn.execute("SELECT 1 FROM parameters WHERE test_id=? AND name LIKE '%GGT%'",
+                                    (lft[0],)).fetchone():
+            order = conn.execute("SELECT COALESCE(MAX(sort_order),0)+1 FROM parameters WHERE test_id=?",
+                                 (lft[0],)).fetchone()[0]
+            conn.execute("""INSERT INTO parameters(test_id, name, unit, ref_low, ref_high, ref_low_f, ref_high_f,
+                            sort_order) VALUES (?,?,?,?,?,?,?,?)""",
+                         (lft[0], "Gamma GT (GGT)", "IU/L", 8, 61, 5, 36, order))
+        if not conn.execute("SELECT 1 FROM tests WHERE code='GGT'").fetchone():
+            tid = conn.execute("""INSERT INTO tests(code, name, category, sample_type, price, fasting)
+                                  VALUES ('GGT','Gamma GT (GGT)','Biochemistry','Serum',300,0)""").lastrowid
+            conn.execute("""INSERT INTO parameters(test_id, name, unit, ref_low, ref_high, ref_low_f, ref_high_f,
+                            sort_order) VALUES (?,?,?,?,?,?,?,0)""", (tid, "Gamma GT (GGT)", "IU/L", 8, 61, 5, 36))
+        conn.execute("UPDATE tests SET price=600, name='Blood Picture (Peripheral Smear) - by Pathologist' "
+                     "WHERE code='BPIC'")
+        conn.execute("UPDATE tests SET price=1300, name='Dengue (IgG / IgM / NS1 Ag) - ELISA' WHERE code='DENGUE'")
 
 
 def seed_catalog(conn):

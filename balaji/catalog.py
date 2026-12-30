@@ -24,7 +24,7 @@ A test's "note" is printed under its results. Lines containing " | " form a smal
 (first line = header); other lines print as a bold caption; a blank line starts a new table.
 """
 
-CATALOG_VERSION = "2"
+CATALOG_VERSION = "3"
 
 SECTION_ORDER = ["Haematology", "Biochemistry", "Serology", "Thyroid", "Fertility Hormones",
                  "Tumour Markers", "Vitamins", "Clinical Pathology"]
@@ -182,7 +182,7 @@ WIDAL_NOTE = ("A titre of 1:80 or more for 'O' and 1:160 or more for 'H' is gene
 # (code, name, section, sample, price, fasting, [parameters], note)
 TESTS = [
     # ===================================================== HAEMATOLOGY
-    ("CBC", "Complete Blood Count (CBC)", "Haematology", "EDTA Whole Blood", 350, 0, [
+    ("CBC", "Complete Blood Count (CBC)", "Haematology", "EDTA Whole Blood", 500, 0, [
         P("Total W.B.C. Count", "cells/cu mm", 4000, 11000),                       # VERIFY
         P("Neutrophils", "%", 40, 75),
         P("Lymphocytes", "%", 20, 45),
@@ -197,7 +197,7 @@ TESTS = [
         P("M.C.H.C.", "g/dl", 31, 35),
         P("Platelet Count", "/cu mm", 150000, 450000),                              # VERIFY
     ], ""),
-    ("HB", "Haemoglobin", "Haematology", "EDTA Whole Blood", 80, 0, [
+    ("HB", "Haemoglobin", "Haematology", "EDTA Whole Blood", 150, 0, [
         P("Haemoglobin", "gms%", 13.0, 17.0, 12.0, 15.0),
     ], ""),
     ("TCDC", "Total & Differential Count (TC, DC)", "Haematology", "EDTA Whole Blood", 150, 0, [
@@ -208,10 +208,10 @@ TESTS = [
         P("Monocytes", "%", 2, 8),
         P("Basophils", "%", 0, 1),
     ], ""),
-    ("RBC", "Total R.B.C. Count", "Haematology", "EDTA Whole Blood", 80, 0, [
+    ("RBC", "Total R.B.C. Count", "Haematology", "EDTA Whole Blood", 100, 0, [
         P("Total R.B.C. Count", "million/cu mm", 4.5, 5.5, 3.8, 4.8),
     ], ""),
-    ("PLT", "Platelet Count", "Haematology", "EDTA Whole Blood", 120, 0, [
+    ("PLT", "Platelet Count", "Haematology", "EDTA Whole Blood", 150, 0, [
         P("Platelet Count", "/cu mm", 150000, 450000),
     ], ""),
     ("PCV", "P.C.V. & Red Cell Indices", "Haematology", "EDTA Whole Blood", 150, 0, [
@@ -220,14 +220,14 @@ TESTS = [
         P("M.C.H.", "pg", 27, 32),
         P("M.C.H.C.", "g/dl", 31, 35),
     ], ""),
-    ("ESR", "E.S.R. (Westergren)", "Haematology", "EDTA Whole Blood", 80, 0, [
+    ("ESR", "E.S.R. (Westergren)", "Haematology", "EDTA Whole Blood", 60, 0, [
         P("E.S.R. - 30 mts", "mm"),                                                 # no standard range
         P("E.S.R. - 60 mts", "mm", 0, 15, 0, 20),                                   # VERIFY
     ], ""),
-    ("AEC", "Absolute Eosinophil Count", "Haematology", "EDTA Whole Blood", 150, 0, [
+    ("AEC", "Absolute Eosinophil Count", "Haematology", "EDTA Whole Blood", 250, 0, [
         P("Absolute Eosinophil Count", "/cu mm", None, 500),                        # VERIFY
     ], ""),
-    ("BGRP", "Blood Group & Rh Type", "Haematology", "EDTA Whole Blood", 100, 0, [
+    ("BGRP", "Blood Group & Rh Type", "Haematology", "EDTA Whole Blood", 50, 0, [
         P("Blood Group", options="A|B|AB|O"),
         P("Rh. Type", options="Positive|Negative"),
     ], ""),
@@ -235,12 +235,12 @@ TESTS = [
         P("Bleeding Time", "mts / sec", text="1 - 5 mts"),                          # VERIFY (Duke)
         P("Clotting Time", "mts / sec", text="2 - 8 mts"),                          # VERIFY (capillary)
     ], ""),
-    ("PT", "Prothrombin Time (PT)", "Haematology", "Citrated Plasma", 300, 0, [
+    ("PT", "Prothrombin Time (PT)", "Haematology", "Citrated Plasma", 350, 0, [
         P("Prothrombin Time - Test", "sec", 11, 13.5),                              # VERIFY
         P("Prothrombin Time - Control", "sec"),
         P("INR", "", 0.8, 1.2),
     ], ""),
-    ("MP", "Malarial Parasites", "Haematology", "EDTA Whole Blood", 100, 0, [
+    ("MP", "Malarial Parasites", "Haematology", "EDTA Whole Blood", 300, 0, [
         P("Malarial Parasites", normal="Not seen", options="Not seen|P. vivax seen|P. falciparum seen"),
     ], ""),
     ("MF", "Micro Filaria", "Haematology", "Night Blood Smear", 100, 0, [
@@ -256,54 +256,54 @@ TESTS = [
         P("Coomb's Test - Direct", normal="Negative", options=NEG),
         P("Coomb's Test - Indirect", normal="Negative", options=NEG),
     ], ""),
-    ("BPIC", "Blood Picture (Peripheral Smear)", "Haematology", "EDTA Whole Blood", 200, 0, [
+    ("BPIC", "Blood Picture (Peripheral Smear) - by Pathologist", "Haematology", "EDTA Whole Blood", 600, 0, [
         P("R.B.C."), P("W.B.C."), P("Platelets"), P("Impression"),
     ], ""),
-    ("MANTOUX", "Mantoux Test", "Haematology", "Intradermal", 150, 0, [
+    ("MANTOUX", "Mantoux Test", "Haematology", "Intradermal", 100, 0, [
         P("Test Given On"),
         P("Result Read On"),
         P("Induration", "mm"),
     ], MANTOUX_NOTE),
 
     # ===================================================== BIOCHEMISTRY
-    ("FBS", "Blood Sugar - Fasting", "Biochemistry", "Fluoride Plasma", 60, 1, [
+    ("FBS", "Blood Sugar - Fasting", "Biochemistry", "Fluoride Plasma", 50, 1, [
         P("Blood Sugar - Fasting", "mgm%", 60, 110),
     ], ""),
-    ("RBS", "Blood Sugar - Random", "Biochemistry", "Fluoride Plasma", 60, 0, [
+    ("RBS", "Blood Sugar - Random", "Biochemistry", "Fluoride Plasma", 50, 0, [
         P("Blood Sugar - Random", "mgm%", 80, 140),
     ], ""),
-    ("PPBS", "Blood Sugar - Post Prandial", "Biochemistry", "Fluoride Plasma", 60, 0, [
+    ("PPBS", "Blood Sugar - Post Prandial", "Biochemistry", "Fluoride Plasma", 50, 0, [
         P("Blood Sugar - Post Prandial", "mgm%", 80, 160),
     ], ""),
-    ("HBA1C", "HbA1c", "Biochemistry", "EDTA Whole Blood", 450, 0, [
+    ("HBA1C", "HbA1c", "Biochemistry", "EDTA Whole Blood", 600, 0, [
         P("HbA1c", "%", 4.5, 6.3),
     ], ""),
-    ("UREA", "Blood Urea", "Biochemistry", "Serum", 100, 0, [
+    ("UREA", "Blood Urea", "Biochemistry", "Serum", 200, 0, [
         P("Blood Urea", "mgm%", 10, 45),
     ], ""),
-    ("CREAT", "Serum Creatinine", "Biochemistry", "Serum", 120, 0, [
+    ("CREAT", "Serum Creatinine", "Biochemistry", "Serum", 200, 0, [
         P("Serum Creatinine", "mgm%", 0.7, 1.1),
     ], ""),
-    ("URIC", "Serum Uric Acid", "Biochemistry", "Serum", 150, 0, [
+    ("URIC", "Serum Uric Acid", "Biochemistry", "Serum", 250, 0, [
         P("Serum Uric Acid", "mgm%", 3.5, 7.2, 2.6, 6.0),
     ], ""),
-    ("CA", "Serum Calcium", "Biochemistry", "Serum", 150, 0, [
+    ("CA", "Serum Calcium", "Biochemistry", "Serum", 350, 0, [
         P("Serum Calcium", "mg/dl", 8.8, 10.2),
     ], ""),
-    ("LIPID", "Lipid Profile", "Biochemistry", "Serum", 500, 1, [
+    ("LIPID", "Lipid Profile", "Biochemistry", "Serum", 700, 1, [
         P("Serum Cholesterol", "mgm%", None, 200),
         P("Serum HDL Cholesterol", "mgm%", 35, None),
         P("Serum LDL Cholesterol", "mgm%", None, 130),
         P("V.L.D.L.", "mgm%", None, 40),
         P("Serum Triglycerides", "mgm%", None, 160),
     ], LIPID_TABLE),
-    ("CHOL", "Serum Cholesterol", "Biochemistry", "Serum", 120, 1, [
+    ("CHOL", "Serum Cholesterol", "Biochemistry", "Serum", 250, 1, [
         P("Serum Cholesterol", "mgm%", None, 200),
     ], ""),
-    ("TG", "Serum Triglycerides", "Biochemistry", "Serum", 150, 1, [
+    ("TG", "Serum Triglycerides", "Biochemistry", "Serum", 250, 1, [
         P("Serum Triglycerides", "mgm%", None, 160),
     ], ""),
-    ("LFT", "Liver Function Test (LFT)", "Biochemistry", "Serum", 600, 0, [
+    ("LFT", "Liver Function Test (LFT)", "Biochemistry", "Serum", 1000, 0, [
         P("Serum Bilirubin - Total", "mgm%", 0.2, 1.0),
         P("Serum Bilirubin - Direct", "mgm%", 0.0, 0.3),
         P("Serum Bilirubin - Indirect", "mgm%", 0.2, 0.8),
@@ -313,27 +313,31 @@ TESTS = [
         P("S.G.O.T.", "IU/L", None, 37, None, 31),
         P("S.G.P.T.", "IU/L", None, 40, None, 35),
         P("Alkaline Phosphatase", "IU/L", 80, 306, 64, 306),
+        P("Gamma GT (GGT)", "IU/L", 8, 61, 5, 36),                                 # VERIFY (online)
     ], ""),
-    ("BILI", "Serum Bilirubin", "Biochemistry", "Serum", 150, 0, [
+    ("BILI", "Serum Bilirubin", "Biochemistry", "Serum", 300, 0, [
         P("Serum Bilirubin - Total", "mgm%", 0.2, 1.0),
         P("Serum Bilirubin - Direct", "mgm%", 0.0, 0.3),
         P("Serum Bilirubin - Indirect", "mgm%", 0.2, 0.8),
     ], ""),
-    ("PROT", "Serum Protein (Total, Albumin, Globulin)", "Biochemistry", "Serum", 200, 0, [
+    ("PROT", "Serum Protein (Total, Albumin, Globulin)", "Biochemistry", "Serum", 300, 0, [
         P("Serum Protein - Total", "gm%", 6.0, 8.3),
         P("Albumin", "gm%", 3.2, 5.0),
         P("Globulin", "gm%", 1.8, 3.6),
     ], ""),
-    ("SGOT", "S.G.O.T.", "Biochemistry", "Serum", 150, 0, [
+    ("SGOT", "S.G.O.T.", "Biochemistry", "Serum", 300, 0, [
         P("S.G.O.T.", "IU/L", None, 37, None, 31),
     ], ""),
-    ("SGPT", "S.G.P.T.", "Biochemistry", "Serum", 150, 0, [
+    ("SGPT", "S.G.P.T.", "Biochemistry", "Serum", 300, 0, [
         P("S.G.P.T.", "IU/L", None, 40, None, 35),
     ], ""),
-    ("ALP", "Alkaline Phosphatase", "Biochemistry", "Serum", 150, 0, [
+    ("ALP", "Alkaline Phosphatase", "Biochemistry", "Serum", 300, 0, [
         P("Alkaline Phosphatase", "IU/L", 80, 306, 64, 306),
     ], ""),
-    ("ELEC", "Serum Electrolytes", "Biochemistry", "Serum", 400, 0, [
+    ("GGT", "Gamma GT (GGT)", "Biochemistry", "Serum", 300, 0, [
+        P("Gamma GT (GGT)", "IU/L", 8, 61, 5, 36),                                 # VERIFY (online)
+    ], ""),
+    ("ELEC", "Serum Electrolytes", "Biochemistry", "Serum", 1000, 0, [
         P("Sodium (Na)", "m.mol/L", 136, 145),
         P("Potassium (K)", "m.mol/L", 3.5, 5.1),
         P("Chloride (Cl)", "m.mol/L", 98, 107),
@@ -341,7 +345,7 @@ TESTS = [
     ], ""),
 
     # ===================================================== SEROLOGY
-    ("WIDAL", "Widal Test", "Serology", "Serum", 150, 0, [
+    ("WIDAL", "Widal Test", "Serology", "Serum", 300, 0, [
         P("S. Typhi \"O\"", options=TITRES),
         P("S. Typhi \"H\"", options=TITRES),
         P("S. Paratyphi A \"H\"", options=TITRES),
@@ -351,10 +355,10 @@ TESTS = [
         P("HIV I", normal="Non-Reactive", options=NONREACT),
         P("HIV II", normal="Non-Reactive", options=NONREACT),
     ], ""),
-    ("VDRL", "V.D.R.L. Quantitative", "Serology", "Serum", 200, 0, [
+    ("VDRL", "V.D.R.L. Quantitative", "Serology", "Serum", 250, 0, [
         P("V.D.R.L.", normal="Non-Reactive", options="Non-Reactive|Reactive 1:1|Reactive 1:2|Reactive 1:4|Reactive 1:8|Reactive 1:16|Reactive 1:32"),
     ], ""),
-    ("RA", "R.A. Factor", "Serology", "Serum", 300, 0, [
+    ("RA", "R.A. Factor", "Serology", "Serum", 350, 0, [
         P("R.A. Factor", "IU/L", None, 20),
     ], ""),
     ("ASO", "A.S.O. Titre", "Serology", "Serum", 350, 0, [
@@ -363,13 +367,13 @@ TESTS = [
     ("CRP", "C Reactive Protein", "Serology", "Serum", 350, 0, [
         P("C Reactive Protein", "mg/L", None, 6),
     ], ""),
-    ("HBSAG", "Hepatitis B (Australia Antigen)", "Serology", "Serum", 300, 0, [
+    ("HBSAG", "Hepatitis B (Australia Antigen)", "Serology", "Serum", 350, 0, [
         P("Hepatitis B (HBsAg)", normal="Non-Reactive", options=NONREACT),
     ], ""),
     ("HCV", "Hepatitis 'C' Virus", "Serology", "Serum", 500, 0, [
         P("Hepatitis 'C' Virus", normal="Non-Reactive", options=NONREACT),
     ], ""),
-    ("DENGUE", "Dengue (IgG / IgM / NS1 Ag)", "Serology", "Serum", 900, 0, [
+    ("DENGUE", "Dengue (IgG / IgM / NS1 Ag) - ELISA", "Serology", "Serum", 1300, 0, [
         P("Dengue IgG", normal="Negative", options=NEG),
         P("Dengue IgM", normal="Negative", options=NEG),
         P("Dengue NS1 Antigen", normal="Negative", options=NEG),
@@ -382,7 +386,7 @@ TESTS = [
     ("T4", "Total T4 (Thyroxine)", "Thyroid", "Serum", 250, 0, [
         P("Total T4", "nmol/L", 60.72, 170, adult_only=True),
     ], T4_TABLE),
-    ("TSH", "TSH (Thyroid Stimulating Hormone)", "Thyroid", "Serum", 300, 0, [
+    ("TSH", "TSH (Thyroid Stimulating Hormone)", "Thyroid", "Serum", 450, 0, [
         P("TSH", "µIU/mL", 0.3, 4.3, adult_only=True),
     ], TSH_TABLE),
     ("FT3", "Free T3", "Thyroid", "Serum", 350, 0, [
@@ -396,47 +400,47 @@ TESTS = [
         P("Total T4", "nmol/L", 60.72, 170, adult_only=True),
         P("TSH", "µIU/mL", 0.3, 4.3, adult_only=True),
     ], TFT_TABLE),
-    ("FTFT", "Free Thyroid Profile (FT3, FT4, TSH)", "Thyroid", "Serum", 800, 0, [
+    ("FTFT", "Free Thyroid Profile (FT3, FT4, TSH)", "Thyroid", "Serum", 700, 0, [
         P("Free T3", "pmol/L", 3.3, 7.3, adult_only=True),
         P("Free T4", "pmol/L", 12.06, 23, adult_only=True),
         P("TSH", "µIU/mL", 0.3, 4.3, adult_only=True),
     ], FTFT_TABLE),
 
     # ===================================================== FERTILITY HORMONES (Agappe CLIA)
-    ("FSH", "FSH (Follicle Stimulating Hormone)", "Fertility Hormones", "Serum", 450, 0, [
+    ("FSH", "FSH (Follicle Stimulating Hormone)", "Fertility Hormones", "Serum", 700, 0, [
         P("FSH", "mIU/mL", text="See table below"),
     ], FSH_TABLE),
-    ("LH", "LH (Luteinizing Hormone)", "Fertility Hormones", "Serum", 450, 0, [
+    ("LH", "LH (Luteinizing Hormone)", "Fertility Hormones", "Serum", 700, 0, [
         P("LH", "IU/L", text="See table below"),
     ], LH_TABLE),
-    ("PRL", "Prolactin", "Fertility Hormones", "Serum", 450, 0, [
+    ("PRL", "Prolactin", "Fertility Hormones", "Serum", 700, 0, [
         P("Prolactin", "ng/mL", 3.63, 16.86, 4.75, 23.10, adult_only=True),
     ], PRL_TABLE),
     ("AMH", "AMH (Anti-Mullerian Hormone)", "Fertility Hormones", "Serum", 1500, 0, [
         P("AMH", "ng/mL", text="See table below"),
     ], AMH_TABLE),
-    ("BHCG", "Beta HCG", "Fertility Hormones", "Serum", 500, 0, [
+    ("BHCG", "Beta HCG", "Fertility Hormones", "Serum", 1000, 0, [
         P("Beta HCG", "IU/L", text="Non-pregnant: < 5.0"),
     ], BHCG_TABLE),
 
     # ===================================================== TUMOUR MARKERS (Agappe CLIA)
-    ("PSA", "Total PSA (Prostate Specific Antigen)", "Tumour Markers", "Serum", 600, 0, [
+    ("PSA", "Total PSA (Prostate Specific Antigen)", "Tumour Markers", "Serum", 1000, 0, [
         P("Total PSA", "ng/mL", None, 4.03),
     ], ""),
-    ("CA125", "CA 125 (Cancer Antigen 125)", "Tumour Markers", "Serum", 900, 0, [
+    ("CA125", "CA 125 (Cancer Antigen 125)", "Tumour Markers", "Serum", 1000, 0, [
         P("CA 125", "U/mL", None, 37.22),
     ], ""),
 
     # ===================================================== VITAMINS (Agappe CLIA)
-    ("VITD", "25-OH Vitamin D", "Vitamins", "Serum", 1200, 0, [
+    ("VITD", "25-OH Vitamin D", "Vitamins", "Serum", 1100, 0, [
         P("25-OH Vitamin D", "ng/mL", 30, None),
     ], VITD_TABLE),
-    ("VITB12", "Vitamin B12", "Vitamins", "Serum", 900, 0, [
+    ("VITB12", "Vitamin B12", "Vitamins", "Serum", 1100, 0, [
         P("Vitamin B12", "pg/mL", 206, 765),
     ], ""),
 
     # ===================================================== CLINICAL PATHOLOGY (urine & faeces)
-    ("URINE", "Urine Analysis", "Clinical Pathology", "Urine", 100, 0, [
+    ("URINE", "Urine Analysis", "Clinical Pathology", "Urine", 250, 0, [
         P("Colour", options="Pale Yellow|Yellow|Dark Yellow|Amber|Red|Colourless"),
         P("Appearance", options="Clear|Slightly Turbid|Turbid"),
         P("Reaction", options="Acidic|Alkaline|Neutral"),
@@ -457,13 +461,13 @@ TESTS = [
         P("Crystals", options="Nil|Calcium oxalate|Uric acid|Amorphous phosphates|Triple phosphate"),
         P("Others"),
     ], ""),
-    ("UPT", "Urine Pregnancy Test", "Clinical Pathology", "Urine", 100, 0, [
+    ("UPT", "Urine Pregnancy Test", "Clinical Pathology", "Urine", 150, 0, [
         P("Pregnancy Test", options="Negative|Positive"),
     ], ""),
-    ("MALB", "Urine Micro Albumin", "Clinical Pathology", "Urine", 400, 0, [
+    ("MALB", "Urine Micro Albumin", "Clinical Pathology", "Urine", 600, 0, [
         P("Micro Albumin", "mg/Lit", None, 20),
     ], ""),
-    ("STOOL", "Faeces Examination", "Clinical Pathology", "Stool", 150, 0, [
+    ("STOOL", "Faeces Examination", "Clinical Pathology", "Stool", 450, 0, [
         P("Colour"),
         P("Consistency", options="Formed|Semi-formed|Loose|Watery"),
         P("Ova", options="Not seen|Seen"),

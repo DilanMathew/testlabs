@@ -27,7 +27,9 @@ jobs:
           pip install -r requirements.txt pyinstaller
 
       - name: Run end-to-end tests
-        run: python tests/test_app.py
+        run: |
+          python tests/test_app.py
+          python tests/test_upgrade.py
 
       - name: Build app with PyInstaller
         run: pyinstaller packaging/BalajiXRays.spec --noconfirm --distpath dist --workpath build

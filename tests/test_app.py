@@ -182,6 +182,11 @@ check({r[0] for r in connect().execute("select distinct category from tests")} <
 tsh = connect().execute("select p.* from parameters p join tests t on t.id=p.test_id where t.code='TSH'").fetchone()
 check(limits_for(tsh, "Male", 8) == (None, None) and limits_for(tsh, "Male", 40) == (0.3, 4.3), "adult-only ranges not applied to children")
 check(cat["LIPID"]["report_note"].startswith("Lipid risk levels"), "lipid risk table stored")
+check(cat["DENGUE"]["price"] == 1300 and "ELISA" in cat["DENGUE"]["name"] and cat["BPIC"]["price"] == 600
+      and cat["CBC"]["price"] == 500 and cat["GGT"]["price"] == 300, "lab's prices loaded (Dengue ELISA 1300, BPIC 600)")
+lft_params = [r[0] for r in connect().execute(
+    "select p.name from parameters p join tests t on t.id=p.test_id where t.code='LFT' order by p.sort_order")]
+check(lft_params[-1] == "Gamma GT (GGT)" and len(lft_params) == 10, "GGT included in LFT")
 check(range_text(0.2, 1.0) == "0.2 - 1.0" and range_text(150000, 450000) == "1,50,000 - 4,50,000" and range_text(None, 37) == "Upto 37",
       "ranges printed like the lab's forms")
 post(adm, "/logout", {}, page="/"); check(adm.get("/visits").status_code == 302, "logout works")
