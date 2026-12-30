@@ -1,14 +1,14 @@
 """End-to-end test of the whole app.  Run:  python tests/test_app.py"""
 import os, re, sys, shutil, io, json, tempfile
 from datetime import date, timedelta
-TMP = tempfile.mkdtemp(prefix="bethesda_test_")
+TMP = tempfile.mkdtemp(prefix="balaji_test_")
 D = os.path.join(TMP, "data")
-os.environ["BETHESDA_DATA_DIR"] = D
+os.environ["BALAJI_DATA_DIR"] = D
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from bethesda.db import init_db, connect
+from balaji.db import init_db, connect
 init_db()
-from bethesda.app import app
-from bethesda import licence as lic, backup as bk
+from balaji.app import app
+from balaji import licence as lic, backup as bk
 app.config["TESTING"] = False
 PASS = []
 def check(cond, msg):
@@ -96,7 +96,7 @@ ext = os.path.join(TMP, "usb", "BalajiBackup"); os.makedirs(os.path.join(TMP, "u
 post(adm, "/backup", {"backup_dir": ext, "backup_keep":"5"})
 r = post(adm, "/backup/now", {}, page="/backup", follow_redirects=True)
 check(len(os.listdir(ext)) == 1 and len(os.listdir(f"{D}/backups")) == 1, "backup written to PC and external folder")
-from bethesda.db import get_settings
+from balaji.db import get_settings
 with app.app_context():
     check(bk.status(get_settings())["ok"], "backup health OK")
 post(adm, "/backup", {"backup_dir": os.path.join(TMP, "no_such_drive", "Backup"), "backup_keep":"5"})
@@ -162,7 +162,7 @@ for url in ["/","/visits","/patients","/patients/1","/visits/1","/visits/1/resul
 check(post(adm, "/visits/1/delete", {}, page="/visits/1").status_code == 302 and connect().execute("select count(*) from visits where id=1").fetchone()[0]==0, "admin can delete a completed visit")
 # logout
 # 11. lab catalog: sections, deleted tests, child ranges, number formatting
-from bethesda.ranges import limits_for, range_text, is_child
+from balaji.ranges import limits_for, range_text, is_child
 cat = {r["code"]: r for r in connect().execute("select * from tests")}
 check(all(c in cat for c in ["CBC","LIPID","LFT","WIDAL","TFT","FSH","LH","AMH","BHCG","PSA","CA125","VITD","VITB12","URINE","STOOL"]),
       "catalog has the lab's tests")

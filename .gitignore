@@ -7,5 +7,5 @@ __pycache__/
 build/
 dist/
 *.lic
-# the licence PRIVATE key lives in ~/.bethesda and must never be committed
+# the licence PRIVATE key lives in ~/.balaji and must never be committed
 *private*.pem

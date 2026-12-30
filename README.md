@@ -77,8 +77,8 @@ pip install -r requirements.txt
 python tools/make_licence.py init
 ```
 This creates:
-- `~/.bethesda/licence_private.pem`, your **secret** signing key. **Back it up** to a USB drive. Never share or commit it; if you lose it, you cannot issue licences for existing installs.
-- `bethesda/licence_pubkey.pem`. **Commit and push it** so the next installer has licensing switched on. Builds without it have licensing off.
+- `~/.balaji/licence_private.pem`, your **secret** signing key. **Back it up** to a USB drive. Never share or commit it; if you lose it, you cannot issue licences for existing installs.
+- `balaji/licence_pubkey.pem`. **Commit and push it** so the next installer has licensing switched on. Builds without it have licensing off.
 
 For each lab or renewal, read the **Computer ID** from the lab's *Admin → Licence* page and run:
 ```bash
@@ -95,13 +95,13 @@ When run from source, data is stored in `./data/`.
 ### Project layout
 ```
 run.py / packaging/BalajiXRays.py   start the app (launcher: server + window + tray + backups)
-bethesda/app.py          screens and business logic
-bethesda/security.py     logins, roles, CSRF protection, activity log
-bethesda/backup.py       automatic backup, restore
-bethesda/licence.py      licence check (Ed25519 signatures)
-bethesda/pdf_report.py   report and receipt PDFs
-bethesda/db.py           database schema, upgrades, settings
-bethesda/catalog.py      default tests, ranges, packages
+balaji/app.py          screens and business logic
+balaji/security.py     logins, roles, CSRF protection, activity log
+balaji/backup.py       automatic backup, restore
+balaji/licence.py      licence check (Ed25519 signatures)
+balaji/pdf_report.py   report and receipt PDFs
+balaji/db.py           database schema, upgrades, settings
+balaji/catalog.py      default tests, ranges, packages
 packaging/               PyInstaller recipe, Inno Setup installer, icon, build script
 tools/make_licence.py    developer licence tool
 ```

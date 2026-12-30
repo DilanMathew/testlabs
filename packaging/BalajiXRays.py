@@ -1,5 +1,5 @@
 """Entry point for the Windows .exe (built by PyInstaller)."""
-from bethesda.launcher import main
+from balaji.launcher import main
 
 if __name__ == "__main__":
     main()

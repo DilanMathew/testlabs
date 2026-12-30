@@ -28,8 +28,8 @@ GRID = colors.HexColor("#9aa0c8")
 LIGHT = colors.HexColor("#eef0fa")
 
 _HERE = getattr(sys, "_MEIPASS", os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-DEFAULT_LOGO = os.path.join(_HERE, "bethesda", "static", "sb_logo.png")
-WATERMARK = os.path.join(_HERE, "bethesda", "static", "sb_watermark.png")
+DEFAULT_LOGO = os.path.join(_HERE, "balaji", "static", "sb_logo.png")
+WATERMARK = os.path.join(_HERE, "balaji", "static", "sb_watermark.png")
 
 ss = getSampleStyleSheet()
 S_CELL = ParagraphStyle("cell", parent=ss["Normal"], fontName="Helvetica", fontSize=9, leading=11)

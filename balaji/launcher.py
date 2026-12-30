@@ -87,7 +87,7 @@ def _tray(port):
         return False
     from . import backup as bk
     here = getattr(sys, "_MEIPASS", os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    image = Image.open(os.path.join(here, "bethesda", "static", "icon.png"))
+    image = Image.open(os.path.join(here, "balaji", "static", "icon.png"))
 
     def do_backup(icon, _item):
         res = bk.run_backup("manual")
@@ -114,7 +114,7 @@ def _tray(port):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Balaji X Rays")
-    ap.add_argument("--port", type=int, default=int(os.environ.get("BETHESDA_PORT", 5000)))
+    ap.add_argument("--port", type=int, default=int(os.environ.get("BALAJI_PORT", 5000)))
     ap.add_argument("--lan", action="store_true", help="allow other computers on the lab network")
     ap.add_argument("--background", "--no-browser", dest="background", action="store_true",
                     help="start without opening a window")

@@ -3,8 +3,8 @@ Developer tool: create licences for labs.  Run on YOUR computer only.
 
 One time - create your signing keys:
     python tools/make_licence.py init
-      -> private key: ~/.bethesda/licence_private.pem   (KEEP SECRET, back it up, never share or commit)
-      -> public key : bethesda/licence_pubkey.pem       (commit this; it is built into the app)
+      -> private key: ~/.balaji/licence_private.pem   (KEEP SECRET, back it up, never share or commit)
+      -> public key : balaji/licence_pubkey.pem       (commit this; it is built into the app)
 
 Each lab / renewal:
     python tools/make_licence.py issue --lab "Balaji X Rays" --expires 2027-01-31 --machine ABCD-1234-EF56-7890
@@ -20,8 +20,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from cryptography.hazmat.primitives import serialization  # noqa: E402
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey  # noqa: E402
 
-PRIV = os.path.join(os.path.expanduser("~"), ".bethesda", "licence_private.pem")
-PUB = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "bethesda", "licence_pubkey.pem")
+PRIV = os.path.join(os.path.expanduser("~"), ".balaji", "licence_private.pem")
+PUB = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "balaji", "licence_pubkey.pem")
 
 
 def init(_args):
@@ -41,7 +41,7 @@ def init(_args):
 
 
 def issue(a):
-    from bethesda.licence import sign
+    from balaji.licence import sign
     if not os.path.exists(PRIV):
         sys.exit("No private key. Run:  python tools/make_licence.py init")
     with open(PRIV, "rb") as f:

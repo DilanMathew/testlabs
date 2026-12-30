@@ -7,7 +7,7 @@ The Windows installer runs the same thing as BalajiXRays.exe.
     python run.py --port 8080     use a different port
     python run.py --no-tray       keep running in this terminal (Ctrl+C to stop)
 """
-from bethesda.launcher import main
+from balaji.launcher import main
 
 if __name__ == "__main__":
     main()

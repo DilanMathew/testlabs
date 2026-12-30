@@ -3,7 +3,7 @@ Licence check.
 
 A licence is a small signed text file issued by the developer with tools/make_licence.py.
 It is signed with the developer's PRIVATE key (kept only on the developer's computer) and
-checked here with the PUBLIC key in bethesda/licence_pubkey.pem.
+checked here with the PUBLIC key in balaji/licence_pubkey.pem.
 
 Rules (matching the support agreement):
   * valid             -> everything works
@@ -26,7 +26,7 @@ from . import db as dbm
 
 TRIAL_DAYS = 30
 PUBKEY_PATH = os.path.join(getattr(sys, "_MEIPASS", os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
-                           "bethesda", "licence_pubkey.pem")
+                           "balaji", "licence_pubkey.pem")
 LICENCE_PATH = os.path.join(dbm.DATA_DIR, "licence.lic")
 
 
@@ -51,7 +51,7 @@ def machine_id():
     except Exception:  # noqa: BLE001
         raw = ""
     raw = raw or platform.node()
-    h = hashlib.sha256(("bethesda:" + raw).encode()).hexdigest()[:16].upper()
+    h = hashlib.sha256(("balaji:" + raw).encode()).hexdigest()[:16].upper()
     return "-".join(h[i:i + 4] for i in range(0, 16, 4))
 
 

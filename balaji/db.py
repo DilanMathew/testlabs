@@ -22,8 +22,8 @@ def _default_data_dir():
     return os.path.expanduser("~/.balajixrays")
 
 
-DATA_DIR = os.environ.get("BETHESDA_DATA_DIR") or _default_data_dir()
-DB_PATH = os.path.join(DATA_DIR, "bethesda.db")
+DATA_DIR = os.environ.get("BALAJI_DATA_DIR") or _default_data_dir()
+DB_PATH = os.path.join(DATA_DIR, "balaji.db")
 BRANDING_DIR = os.path.join(DATA_DIR, "branding")
 LOCAL_BACKUP_DIR = os.path.join(DATA_DIR, "backups")
 

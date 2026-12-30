@@ -6,7 +6,7 @@ on:
     branches: ["**"]
     tags: ["v*"]
     paths:
-      - "bethesda/**"
+      - "balaji/**"
       - "packaging/**"
       - "requirements.txt"
       - ".github/workflows/build-windows.yml"
@@ -35,7 +35,7 @@ jobs:
       - name: Check the built app starts
         shell: pwsh
         env:
-          BETHESDA_DATA_DIR: ${{ runner.temp }}\bethesda-exe-test
+          BALAJI_DATA_DIR: ${{ runner.temp }}\balaji-exe-test
         run: |
           $p = Start-Process dist\BalajiXRays\BalajiXRays.exe -ArgumentList "--background","--no-tray","--port","5099" -PassThru
           $ok = $false
@@ -44,13 +44,13 @@ jobs:
             try { if ((Invoke-WebRequest http://127.0.0.1:5099/ping -UseBasicParsing).Content -eq "balaji-xrays") { $ok = $true; break } } catch {}
           }
           Stop-Process -Id $p.Id -Force
-          if (-not $ok) { Get-ChildItem -Recurse $env:BETHESDA_DATA_DIR -ErrorAction SilentlyContinue; Get-Content "$env:BETHESDA_DATA_DIR\logs\app.log" -ErrorAction SilentlyContinue; throw "exe did not start" }
+          if (-not $ok) { Get-ChildItem -Recurse $env:BALAJI_DATA_DIR -ErrorAction SilentlyContinue; Get-Content "$env:BALAJI_DATA_DIR\logs\app.log" -ErrorAction SilentlyContinue; throw "exe did not start" }
           Write-Host "exe started OK"
 
       - name: Build installer with Inno Setup
         shell: pwsh
         run: |
-          $ver = python -c "import bethesda; print(bethesda.__version__)"
+          $ver = python -c "import balaji; print(balaji.__version__)"
           if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$ver" packaging\installer.iss
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed" }

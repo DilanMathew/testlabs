@@ -7,7 +7,7 @@ call .buildenv\Scripts\activate.bat
 python -m pip install --upgrade pip
 pip install -r requirements.txt pyinstaller || goto :err
 pyinstaller packaging\BalajiXRays.spec --noconfirm --distpath dist --workpath build || goto :err
-for /f %%v in ('python -c "import bethesda; print(bethesda.__version__)"') do set APPVER=%%v
+for /f %%v in ('python -c "import balaji; print(balaji.__version__)"') do set APPVER=%%v
 "%ProgramFiles(x86)%\Inno Setup 6\ISCC.exe" /DAppVersion=%APPVER% packaging\installer.iss || goto :err
 echo.
 echo Done: dist\installer\BalajiXRays-Setup-%APPVER%.exe

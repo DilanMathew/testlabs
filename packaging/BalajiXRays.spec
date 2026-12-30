@@ -4,14 +4,14 @@ import os
 
 root = os.path.abspath(os.path.join(SPECPATH, ".."))
 datas = [
-    (os.path.join(root, "bethesda", "templates"), "bethesda/templates"),
-    (os.path.join(root, "bethesda", "static"), "bethesda/static"),
+    (os.path.join(root, "balaji", "templates"), "balaji/templates"),
+    (os.path.join(root, "balaji", "static"), "balaji/static"),
 ]
-pub = os.path.join(root, "bethesda", "licence_pubkey.pem")
+pub = os.path.join(root, "balaji", "licence_pubkey.pem")
 if os.path.exists(pub):
-    datas.append((pub, "bethesda"))
+    datas.append((pub, "balaji"))
 else:
-    print("WARNING: bethesda/licence_pubkey.pem not found - this build will have licensing switched OFF.")
+    print("WARNING: balaji/licence_pubkey.pem not found - this build will have licensing switched OFF.")
 
 a = Analysis(
     [os.path.join(SPECPATH, "BalajiXRays.py")],

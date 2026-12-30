@@ -23,7 +23,7 @@ from .security import (ROLES, attempt_login, audit, csrf_token, current_user, gu
                        is_admin, login_user, password_problem)
 
 app = Flask(__name__)
-app.secret_key = os.environ.get("BETHESDA_SECRET") or dbm.secret_key()
+app.secret_key = os.environ.get("BALAJI_SECRET") or dbm.secret_key()
 app.config.update(PERMANENT_SESSION_LIFETIME=timedelta(hours=12), SESSION_COOKIE_HTTPONLY=True,
                   SESSION_COOKIE_SAMESITE="Lax", MAX_CONTENT_LENGTH=8 * 1024 * 1024)
 app.teardown_appcontext(dbm.close_db)
