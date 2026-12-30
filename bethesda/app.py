@@ -1,6 +1,5 @@
 import csv
 import io
-import json
 import os
 import sqlite3
 from datetime import date, datetime, timedelta
@@ -25,7 +24,7 @@ app.config.update(PERMANENT_SESSION_LIFETIME=timedelta(hours=12), SESSION_COOKIE
 app.teardown_appcontext(dbm.close_db)
 app.before_request(guard)
 
-STATUSES = ["Registered", "Sample Collected", "Awaiting Approval", "Amending", "Completed"]
+STATUSES = ["Registered", "Sample Collected", "Completed"]
 
 
 def branding_file(kind):
@@ -116,7 +115,6 @@ def dashboard():
                SUM(referral_type='Hospital') AS hosp_n
         FROM visits WHERE substr(visit_date,1,7)=?""", (month,)).fetchone()
     pending = db.execute("SELECT COUNT(*) FROM visits WHERE status!='Completed'").fetchone()[0]
-    awaiting = db.execute("SELECT COUNT(*) FROM visits WHERE status IN ('Awaiting Approval','Amending')").fetchone()[0]
     unpaid_comm = db.execute("""
         SELECT COALESCE(SUM(CASE WHEN doctor_commission_paid_on IS NULL THEN doctor_commission ELSE 0 END),0)
              + COALESCE(SUM(CASE WHEN hospital_commission_paid_on IS NULL THEN hospital_commission ELSE 0 END),0)
@@ -124,7 +122,7 @@ def dashboard():
     dues = db.execute("SELECT COALESCE(SUM(net_amount-paid_amount),0) FROM visits WHERE net_amount>paid_amount").fetchone()[0]
     recent = db.execute(VISIT_SELECT + " ORDER BY v.id DESC LIMIT 12").fetchall()
     return render_template("dashboard.html", stats=stats, mstats=mstats, pending=pending,
-                           unpaid_comm=unpaid_comm, dues=dues, recent=recent, awaiting=awaiting)
+                           unpaid_comm=unpaid_comm, dues=dues, recent=recent)
 
 
 # --------------------------------------------------------------------------- patients
@@ -334,10 +332,6 @@ def visit_new():
 def visit_edit(vid):
     db = get_db()
     visit = load_visit(vid)
-    if visit["status"] in ("Completed", "Amending", "Awaiting Approval"):
-        flash("Tests and billing cannot be changed once results are submitted or the report is approved. "
-              "Use 'Collect' for payments.", "error")
-        return redirect(url_for("visit_detail", vid=vid))
     if request.method == "POST":
         try:
             save_visit(request.form, visit_id=vid)
@@ -390,10 +384,7 @@ def visit_detail(vid):
     db = get_db()
     n_results = db.execute("SELECT COUNT(*) FROM results WHERE visit_id=? AND value IS NOT NULL AND value!=''",
                            (vid,)).fetchone()[0]
-    versions = db.execute("SELECT version, approved_by, approved_at, amend_reason FROM report_versions "
-                          "WHERE visit_id=? ORDER BY version DESC", (vid,)).fetchall()
-    return render_template("visit_detail.html", v=visit, pkgs=pkgs, tests=tests, n_results=n_results,
-                           versions=versions)
+    return render_template("visit_detail.html", v=visit, pkgs=pkgs, tests=tests, n_results=n_results)
 
 
 @app.route("/visits/<int:vid>/status", methods=["POST"])
@@ -424,9 +415,6 @@ def visit_payment(vid):
 def visit_delete(vid):
     db = get_db()
     v = load_visit(vid)
-    if v["status"] == "Completed":
-        flash("An approved report cannot be deleted. Use 'Amend report' to correct it.", "error")
-        return redirect(url_for("visit_detail", vid=vid))
     audit("visit_deleted", f"{v['visit_no']} ({v['patient_name']}), net {v['net_amount']:.2f}")
     db.execute("DELETE FROM report_versions WHERE visit_id=?", (vid,))
     db.execute("DELETE FROM results WHERE visit_id=?", (vid,))
@@ -484,80 +472,34 @@ def _save_results(vid, v):
     db.execute("UPDATE visits SET remarks=? WHERE id=?", (request.form.get("remarks", "").strip(), vid))
 
 
-def _approve(vid, v):
-    """Freeze the current results as a new report version."""
-    db = get_db()
-    sections = report_sections(vid, v["gender"])
-    remarks = db.execute("SELECT remarks FROM visits WHERE id=?", (vid,)).fetchone()[0]
-    version = (v["report_version"] or 0) + 1
-    who = current_user()["full_name"]
-    ts = now()
-    reason = v["amend_reason"] if version > 1 else None
-    db.execute("""INSERT INTO report_versions(visit_id, version, sections_json, remarks, approved_by, approved_at,
-                                              amend_reason) VALUES (?,?,?,?,?,?,?)""",
-               (vid, version, json.dumps(sections), remarks, who, ts, reason))
-    db.execute("""UPDATE visits SET status='Completed', report_version=?, approved_by=?, approved_at=?,
-                  reported_at=?, sample_collected_at=COALESCE(sample_collected_at, visit_date)
-                  WHERE id=?""", (version, who, ts, ts, vid))
-    audit("report_approved", f"{v['visit_no']} version {version}" + (f" (amended: {reason})" if reason else ""))
-
-
 @app.route("/visits/<int:vid>/results", methods=["GET", "POST"])
 def results(vid):
+    """Enter or change results. Always editable - also after the report is completed."""
     db = get_db()
     v = load_visit(vid)
-    locked = v["status"] == "Completed"
     if request.method == "POST":
-        if locked:
-            flash("This report is approved and locked. Use 'Amend report' to correct it.", "error")
-            return redirect(url_for("visit_detail", vid=vid))
-        action = request.form.get("action")
-        if action == "approve" and not is_admin():
-            abort(403)
         _save_results(vid, v)
-        if action == "approve":
-            _approve(vid, v)
-            flash("Report approved and locked. The PDF is ready.", "ok")
-        elif action == "submit":
-            db.execute("UPDATE visits SET status='Awaiting Approval', "
-                       "sample_collected_at=COALESCE(sample_collected_at, ?) WHERE id=?", (now(), vid))
-            audit("results_submitted", v["visit_no"])
-            flash("Results saved and sent to the doctor for approval.", "ok")
+        if request.form.get("action") == "complete":
+            db.execute("""UPDATE visits SET status='Completed', reported_at=?, approved_by=?,
+                          sample_collected_at=COALESCE(sample_collected_at, visit_date) WHERE id=?""",
+                       (now(), current_user()["full_name"], vid))
+            audit("report_edited" if v["status"] == "Completed" else "report_completed", v["visit_no"])
+            flash("Results saved. The report PDF is ready.", "ok")
         else:
             if v["status"] == "Registered":
                 db.execute("UPDATE visits SET status='Sample Collected', sample_collected_at=? WHERE id=?",
                            (now(), vid))
             audit("results_saved", v["visit_no"])
-            flash("Results saved (draft)", "ok")
+            flash("Results saved", "ok")
         db.commit()
         return redirect(url_for("visit_detail", vid=vid))
-    sections = report_sections(vid, v["gender"], live=not locked)
-    if not locked:
-        saved = {r["parameter_id"]: r["value"] for r in db.execute("SELECT * FROM results WHERE visit_id=?", (vid,))}
-        for s in sections:
-            for r in s["rows"]:
-                r["value"] = saved.get(r["pid"], "")
+    sections = report_sections(vid, v["gender"], live=True)
+    saved = {r["parameter_id"]: r["value"] for r in db.execute("SELECT * FROM results WHERE visit_id=?", (vid,))}
     for s in sections:
         for r in s["rows"]:
+            r["value"] = saved.get(r["pid"], "")
             r["range"] = range_text(r["low"], r["high"], r["ref_text"], r["normal_value"])
-    return render_template("results_form.html", v=v, sections=sections, locked=locked)
-
-
-@app.route("/visits/<int:vid>/amend", methods=["POST"])
-def visit_amend(vid):
-    db = get_db()
-    v = load_visit(vid)
-    reason = request.form.get("reason", "").strip()
-    if v["status"] != "Completed":
-        return redirect(url_for("visit_detail", vid=vid))
-    if len(reason) < 5:
-        flash("Please give the reason for amending the report.", "error")
-        return redirect(url_for("visit_detail", vid=vid))
-    db.execute("UPDATE visits SET status='Amending', amend_reason=? WHERE id=?", (reason, vid))
-    audit("report_amend_started", f"{v['visit_no']}: {reason}")
-    db.commit()
-    flash("Report unlocked for correction. Approve it again to issue the amended version.", "ok")
-    return redirect(url_for("results", vid=vid))
+    return render_template("results_form.html", v=v, sections=sections)
 
 
 def _pdf_response(data, filename, download):
@@ -574,31 +516,10 @@ def report_pdf(vid):
     db = get_db()
     v = load_visit(vid)
     patient = db.execute("SELECT * FROM patients WHERE id=?", (v["patient_id"],)).fetchone()
-    want = fint(request.args.get("v"))
-    snap = None
-    if want:
-        snap = db.execute("SELECT * FROM report_versions WHERE visit_id=? AND version=?", (vid, want)).fetchone()
-        if not snap:
-            abort(404)
-    elif v["status"] == "Completed":
-        snap = db.execute("SELECT * FROM report_versions WHERE visit_id=? ORDER BY version DESC LIMIT 1",
-                          (vid,)).fetchone()
-    if snap:
-        sections = json.loads(snap["sections_json"])
-        approval = dict(version=snap["version"], approved_by=snap["approved_by"], approved_at=snap["approved_at"],
-                        amend_reason=snap["amend_reason"], remarks=snap["remarks"],
-                        superseded=snap["version"] < (v["report_version"] or 0))
-        draft = False
-    else:
-        # Not yet approved -> DRAFT. (Reports completed before versioning existed have no snapshot:
-        # they print from the saved results, which already hold the ranges used at the time.)
-        sections = report_sections(vid, v["gender"])
-        approval, draft = None, v["status"] != "Completed"
-    pdf = build_report(get_settings(), v, patient, referred_by(v), sections, draft=draft, approval=approval,
-                       **_branding())
+    sections = report_sections(vid, v["gender"])
+    pdf = build_report(get_settings(), v, patient, referred_by(v), sections, **_branding())
     safe = "".join(c for c in patient["name"] if c.isalnum() or c in " -_").strip().replace(" ", "_")
-    suffix = f"_v{snap['version']}" if snap and snap["version"] > 1 else ("_DRAFT" if draft else "")
-    return _pdf_response(pdf, f"{v['visit_no']}_{safe}{suffix}.pdf", request.args.get("download"))
+    return _pdf_response(pdf, f"{v['visit_no']}_{safe}.pdf", request.args.get("download"))
 
 
 @app.route("/visits/<int:vid>/receipt.pdf")

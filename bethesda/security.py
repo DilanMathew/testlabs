@@ -20,7 +20,7 @@ ADMIN_ENDPOINTS = {
     "settings_page", "settings_branding", "branding_delete",
     "backup_page", "backup_now", "backup_download", "backup_restore", "backup",
     "users", "user_form", "audit_page", "licence_page", "backup_page",
-    "visit_delete", "visit_amend",
+    "visit_delete",
 }
 
 MIN_PASSWORD = 6

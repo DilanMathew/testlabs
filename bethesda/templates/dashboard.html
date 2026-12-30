@@ -1,12 +1,11 @@
 {% extends "base.html" %}{% block title %}Dashboard{% endblock %}
 {% block content %}
 <div class="row"><h1>Dashboard</h1><span class="right muted">{{ today }}</span></div>
-<div class="grid g6">
+<div class="grid g5">
   <div class="stat"><div class="k">Visits today</div><div class="v">{{ stats.visits }}</div></div>
   <div class="stat"><div class="k">Billed today</div><div class="v">{{ settings.currency }} {{ stats.billed|money }}</div></div>
   <div class="stat"><div class="k">Collected today</div><div class="v">{{ settings.currency }} {{ stats.collected|money }}</div></div>
   <div class="stat"><div class="k">Pending reports</div><div class="v"><a href="{{ url_for('visits') }}">{{ pending }}</a></div></div>
-  <div class="stat"><div class="k">Awaiting approval</div><div class="v"><a href="{{ url_for('visits', status='Awaiting Approval') }}">{{ awaiting }}</a></div></div>
   <div class="stat"><div class="k">Patient dues</div><div class="v">{{ settings.currency }} {{ dues|money }}</div></div>
 </div>
 {% if is_admin %}

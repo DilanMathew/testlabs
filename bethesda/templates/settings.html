@@ -5,7 +5,7 @@
 <div class="card">
   <h3 style="margin-top:0">Logo &amp; signature (printed on reports)</h3>
   <div class="grid g2">
-    {% for kind, label, hint, cur in [('logo','Lab logo','PNG or JPG. Shown on reports, receipts and the login screen.', logo), ('signature','Pathologist signature','Sign on white paper, photograph or scan it, and crop tightly. Printed only on approved reports.', signature)] %}
+    {% for kind, label, hint, cur in [('logo','Lab logo','PNG or JPG. Shown on reports, receipts and the login screen.', logo), ('signature','Pathologist signature','Sign on white paper, photograph or scan it, and crop tightly. Printed on every report.', signature)] %}
     <div>
       <label>{{ label }}</label>
       {% if cur %}<div style="border:1px solid var(--line);border-radius:8px;padding:8px;margin-bottom:6px;background:#fff"><img src="{{ url_for('branding_image', kind=kind) }}?t={{ range(100000)|random }}" style="max-height:80px;max-width:100%" alt=""></div>{% endif %}

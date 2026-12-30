@@ -69,35 +69,26 @@ check(b"Commission" not in tech.get("/visits/1").data.replace(b"commission %",b"
 params = c.execute("select p.id, p.ref_low, p.ref_high, p.options from visit_tests vt join parameters p on p.test_id=vt.test_id where vt.visit_id=1").fetchall()
 form = {f"p_{p['id']}": (p["options"].split("|")[0] if p["options"] else (str(p["ref_high"]*1.5) if p["ref_high"] else str((p["ref_low"] or 1)*1.1))) for p in params}
 form["remarks"] = "check"
-r = post(tech, "/visits/1/results", dict(form, action="approve")); check(r.status_code == 403, "technician cannot approve")
-r = post(tech, "/visits/1/results", dict(form, action="submit")); check(r.status_code == 302, "technician submits for approval")
-check(connect().execute("select status from visits where id=1").fetchone()[0] == "Awaiting Approval", "status Awaiting Approval")
-check(tech.get("/visits/1/edit").status_code == 302, "billing edit locked after submission")
-pdf = tech.get("/visits/1/report.pdf"); check(pdf.data[:4] == b"%PDF" and "DRAFT" in pdf.headers["Content-Disposition"], "draft PDF before approval")
-open(os.path.join(TMP, "draft.pdf"),"wb").write(pdf.data)
-
-# 5. admin approves
-r = post(adm, "/visits/1/results", dict(form, action="approve")); check(r.status_code == 302, "admin approves")
+r = post(tech, "/visits/1/results", dict(form, action="draft")); check(r.status_code == 302, "technician saves results")
+check(connect().execute("select status from visits where id=1").fetchone()[0] == "Sample Collected", "status moves to Sample Collected")
+r = post(tech, "/visits/1/results", dict(form, action="complete")); check(r.status_code == 302, "technician can mark report ready")
 v = connect().execute("select * from visits where id=1").fetchone()
-check(v["status"] == "Completed" and v["report_version"] == 1 and v["approved_by"] == "Dr. Ravi", "approved v1 recorded")
-first_val = list(form.items())[0]
-r = post(adm, "/visits/1/results", dict(form, action="draft"), page="/visits/1"); check(b"" == b"" and connect().execute("select status from visits where id=1").fetchone()[0]=="Completed", "approved report rejects edits")
-check(post(adm, "/visits/1/delete", {}, page="/visits/1").status_code == 302 and connect().execute("select count(*) from visits").fetchone()[0]==1, "approved visit cannot be deleted")
-pdf1 = adm.get("/visits/1/report.pdf"); check("DRAFT" not in pdf1.headers["Content-Disposition"], "final PDF after approval")
-open(os.path.join(TMP, "final_v1.pdf"),"wb").write(pdf1.data)
-# 6. amend
-r = post(adm, "/visits/1/amend", {"reason":"no"}, page="/visits/1"); check(connect().execute("select status from visits where id=1").fetchone()[0]=="Completed", "amend needs a reason")
-r = post(adm, "/visits/1/amend", {"reason":"Haemoglobin value typed wrongly"}, page="/visits/1")
-check(connect().execute("select status from visits where id=1").fetchone()[0]=="Amending", "amend unlocks report")
+check(v["status"] == "Completed" and v["reported_at"] and v["approved_by"] == "Tech Anu", "report completed, reported time and user recorded")
+pdf1 = tech.get("/visits/1/report.pdf"); check(pdf1.data[:4] == b"%PDF", "report PDF")
+open(os.path.join(TMP, "report_before.pdf"),"wb").write(pdf1.data)
+# 5. completed reports stay fully editable
 k = list(form)[0]; form2 = dict(form); form2[k] = "13.5"
-post(adm, "/visits/1/results", dict(form2, action="approve"), page="/visits/1/results")
-vs = connect().execute("select version, amend_reason from report_versions where visit_id=1 order by version").fetchall()
-check([tuple(x) for x in vs] == [(1,None),(2,"Haemoglobin value typed wrongly")], "version 2 stored with reason")
-old = json.loads(connect().execute("select sections_json from report_versions where version=1").fetchone()[0])
-check(old[0]["rows"][0]["value"] != "13.5", "version 1 snapshot unchanged")
-pdf2 = adm.get("/visits/1/report.pdf"); open(os.path.join(TMP, "final_v2.pdf"),"wb").write(pdf2.data)
-pdfold = adm.get("/visits/1/report.pdf?v=1"); open(os.path.join(TMP, "superseded_v1.pdf"),"wb").write(pdfold.data)
-check("_v2" in pdf2.headers["Content-Disposition"], "current PDF is version 2")
+r = post(tech, "/visits/1/results", dict(form2, action="complete"), page="/visits/1/results")
+pid = int(k.split("_")[1])
+check(connect().execute("select value from results where visit_id=1 and parameter_id=?", (pid,)).fetchone()[0] == "13.5",
+      "completed report can be changed directly")
+check(b"13.5" in tech.get("/visits/1/results").data and b"Edit results" in tech.get("/visits/1/results").data, "results page stays editable")
+check(tech.get("/visits/1/edit").status_code == 200, "tests/billing editable after completion")
+r = post(tech, "/visits/1/edit", {"patient_id":"1","referral_type":"Doctor","doctor_id":"1","test_ids":["1","15","2"],"paid_amount":"500"}, page="/visits/1/edit")
+check(connect().execute("select count(*) from visit_tests where visit_id=1").fetchone()[0] == 3, "test added to a completed visit")
+pdf2 = adm.get("/visits/1/report.pdf"); open(os.path.join(TMP, "report_after.pdf"),"wb").write(pdf2.data)
+check(pdf2.data[:4] == b"%PDF" and "_v" not in pdf2.headers["Content-Disposition"] and "DRAFT" not in pdf2.headers["Content-Disposition"], "PDF always shows latest values")
+check(adm.get("/visits/1/amend").status_code == 404, "amend workflow removed")
 rc = adm.get("/visits/1/receipt.pdf"); check(rc.data[:4]==b"%PDF", "receipt with logo")
 
 # 7. backup + restore
@@ -164,13 +155,11 @@ for i in range(5): post(bad, "/login", {"username":"anu","password":"x"})
 r = post(bad, "/login", {"username":"anu","password":"tech1234"}); check(b"Too many wrong attempts" in r.data, "account locked after 5 wrong passwords")
 # 10. audit + all admin pages
 html = adm.get("/audit").data.decode()
-for a in ["report approved","report amend started","visit created","backup restored","licence installed","login failed","payment"] :
-    pass
-check("report approved" in html and "backup restored" in html and "licence installed" in html, "audit log records key actions")
+check("report completed" in html and "report edited" in html and "backup restored" in html and "licence installed" in html, "audit log records key actions")
 for url in ["/","/visits","/patients","/patients/1","/visits/1","/visits/1/results","/visits/new","/doctors","/hospitals","/commissions","/tests","/tests/1/edit","/packages","/packages/1/edit","/settings","/users","/users/2/edit","/backup","/settings/licence","/audit","/account","/branding/logo.png"]:
     r = adm.get(url); check(r.status_code == 200, f"admin GET {url}")
-# technician can still view approved report & results read-only
-check(b"Approved results" in tech.get("/visits/1/results").data, "technician sees approved results read-only")
+# admin can delete a completed visit (after the restore above, visit 1 still exists)
+check(post(adm, "/visits/1/delete", {}, page="/visits/1").status_code == 302 and connect().execute("select count(*) from visits where id=1").fetchone()[0]==0, "admin can delete a completed visit")
 # logout
 post(adm, "/logout", {}, page="/"); check(adm.get("/visits").status_code == 302, "logout works")
 print(f"ALL {len(PASS)} CHECKS PASSED")

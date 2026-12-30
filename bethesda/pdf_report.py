@@ -134,8 +134,7 @@ def _header_footer(settings, patient, visit, logo_path=None):
     return draw
 
 
-def build_report(settings, visit, patient, referred_by, sections, draft=False, approval=None,
-                 logo_path=None, signature_path=None):
+def build_report(settings, visit, patient, referred_by, sections, logo_path=None, signature_path=None):
     """
     sections: list of dicts {name, sample_type, rows:[{name, value, unit, low, high,
                                                         ref_text, normal_value, flag}]}
@@ -164,18 +163,7 @@ def build_report(settings, visit, patient, referred_by, sections, draft=False, a
         ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
         ("TOPPADDING", (0, 0), (-1, -1), 2), ("BOTTOMPADDING", (0, 0), (-1, -1), 2),
     ]))
-    title = "LABORATORY TEST REPORT"
-    if draft:
-        title += " - DRAFT (NOT APPROVED)"
-    elif approval and approval["version"] > 1:
-        title = f"AMENDED LABORATORY TEST REPORT (Version {approval['version']})"
-    story += [t, Paragraph(title, S_TITLE)]
-    if approval and approval.get("superseded"):
-        story.append(Paragraph("<font color='#c0392b'><b>This version has been superseded by a later amended "
-                               "report. Do not use for clinical decisions.</b></font>", S_CELL))
-    if approval and approval.get("amend_reason"):
-        story.append(Paragraph(f"<b>Reason for amendment:</b> {escape(approval['amend_reason'])}", S_CELL))
-        story.append(Spacer(1, 4))
+    story += [t, Paragraph("LABORATORY TEST REPORT", S_TITLE)]
 
     # Summary of out-of-range values
     abnormal = [(s["name"], r) for s in sections for r in s["rows"] if r["flag"]]
@@ -224,7 +212,7 @@ def build_report(settings, visit, patient, referred_by, sections, draft=False, a
         story.append(KeepTogether([Paragraph(title, S_TEST), tbl]) if len(rows) < 18
                      else Table([[Paragraph(title, S_TEST)], [tbl]]))
 
-    remarks = approval["remarks"] if approval else visit["remarks"]
+    remarks = visit["remarks"]
     if remarks:
         story += [Spacer(1, 8), Paragraph(f"<b>Remarks:</b> {escape(remarks)}", S_CELL)]
 
@@ -236,33 +224,18 @@ def build_report(settings, visit, patient, referred_by, sections, draft=False, a
 
     path_cell = [P(f"{settings.get('pathologist_name', '')}\n{settings.get('pathologist_qualification', '')}\n"
                    f"Consultant Pathologist", S_SIGN)]
-    if signature_path and not draft:
+    if signature_path:
         ir = ImageReader(signature_path)
         iw, ih = ir.getSize()
         sh = 1.3 * cm
         path_cell.insert(0, Image(signature_path, width=min(sh * iw / ih, 6 * cm), height=sh))
     sign = Table([[P(f"{settings.get('technician_name', '')}\nLab Technician", S_SIGN), path_cell]],
                  colWidths=[9 * cm, 9 * cm])
-    sign.setStyle(TableStyle([("TOPPADDING", (0, 0), (-1, -1), 4 if signature_path and not draft else 30),
+    sign.setStyle(TableStyle([("TOPPADDING", (0, 0), (-1, -1), 4 if signature_path else 30),
                               ("VALIGN", (0, 0), (-1, -1), "BOTTOM")]))
-    block = [Spacer(1, 10), sign]
-    if approval:
-        block.append(Paragraph(f"<para alignment='center'>Electronically approved by {escape(approval['approved_by'])}"
-                               f" on {escape(approval['approved_at'])}</para>", S_SMALL))
-    story.append(KeepTogether(block))
+    story.append(KeepTogether([Spacer(1, 10), sign]))
 
     hf = _header_footer(settings, patient, visit, logo_path)
-    if draft:
-        def watermark():  # drawn after the page content, so it shows over table backgrounds
-            c = doc.canv
-            c.saveState()
-            c.setFillColor(colors.Color(0.75, 0.2, 0.15, alpha=0.18))
-            c.setFont("Helvetica-Bold", 90)
-            c.translate(A4[0] / 2, A4[1] / 2)
-            c.rotate(35)
-            c.drawCentredString(0, 0, "DRAFT")
-            c.restoreState()
-        doc.afterPage = watermark
     doc.build(story, onFirstPage=hf, onLaterPages=hf)
     return buf.getvalue()
 

@@ -8,8 +8,8 @@ Desktop software for a blood-collection / pathology lab. It runs on the lab's ow
 - 56 common tests and 4 health packages, with prices and male/female reference ranges (all editable)
 - Billing, discounts, part-payments and a receipt PDF
 - Result entry with automatic High/Low flags
-- **Report approval workflow**: the technician enters results, the doctor approves, and the report is **locked**. Corrections create an **amended version** with a reason; old versions are kept.
-- PDF report with the lab **logo**, the pathologist's **signature**, results vs normal range, range bars and a summary of abnormal values. Unapproved reports print with a **DRAFT** watermark.
+- **Simple results workflow**: enter results, mark the report ready, print. Results can be **corrected at any time**, and every change is recorded in the activity log.
+- PDF report with the lab **logo**, the pathologist's **signature**, results vs normal range, range bars and a summary of abnormal values.
 - **Logins** for the doctor/owner (full access) and technicians (no access to money, commissions or settings), with an **activity log** of who did what
 - **Automatic daily backup** to this PC and to a USB drive or cloud folder, plus one-click restore
 - **Licence key** with expiry and grace period. An expired licence only pauses *new* registrations; old data always stays available.
@@ -43,16 +43,15 @@ Tick **Admin → Lab settings → Allow other computers…**, then restart the s
 ## B. Daily workflow
 1. **+ New Visit**: patient, referral (Self / Doctor / Hospital), tests or package, discount, payment → **Receipt PDF**.
 2. **Mark sample collected**.
-3. Technician: **Enter results → Save & send for approval**.
-4. Doctor: **Review & approve → Save & approve report**. The report is locked and the **Report PDF** is final.
-5. Wrong value after approval? Doctor: **Amend report** (with a reason) → correct → approve again. This prints as "Amended report, Version 2"; version 1 stays in the history.
-6. Doctor: **Commissions** → filter by month → pay → **Mark selected as paid** / **Export CSV**.
+3. **Enter results → Save & mark report ready → Report PDF**.
+4. Wrong value? Open **Edit results**, correct it and save. The PDF shows the new value straight away. Tests and billing can also be changed at any time.
+5. Doctor: **Commissions** → filter by month → pay → **Mark selected as paid** / **Export CSV**.
 
 | | Doctor / Owner | Technician / Reception |
 |---|---|---|
 | Register patients, billing, receipts | ✔ | ✔ |
-| Enter results, send for approval | ✔ | ✔ |
-| Approve / amend reports | ✔ | ✖ |
+| Enter and correct results, print reports | ✔ | ✔ |
+| Delete a visit | ✔ | ✖ |
 | Commissions, doctors, hospitals, income figures | ✔ | ✖ |
 | Change prices, tests, packages, settings, users, backup, licence | ✔ | ✖ |
 

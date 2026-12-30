@@ -260,6 +260,8 @@ def migrate(conn):
         for col, decl in cols.items():
             if col not in have:
                 conn.execute(f"ALTER TABLE {table} ADD COLUMN {col} {decl}")
+    # The approval workflow was removed: visits waiting in it go back to normal.
+    conn.execute("UPDATE visits SET status='Sample Collected' WHERE status IN ('Awaiting Approval','Amending')")
 
 
 def secret_key():

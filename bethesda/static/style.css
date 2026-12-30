@@ -11,9 +11,9 @@ header.top nav a.cta{background:#fff;color:var(--brand);font-weight:600;margin-r
 main{max-width:1250px;margin:0 auto;padding:20px 18px 60px}
 h1{font-size:22px;margin:0 0 14px}h2{font-size:17px;margin:22px 0 10px}h3{font-size:15px;margin:14px 0 8px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:16px}
-.grid{display:grid;gap:12px}.g2{grid-template-columns:repeat(2,1fr)}.g3{grid-template-columns:repeat(3,1fr)}.g4{grid-template-columns:repeat(4,1fr)}.g6{grid-template-columns:repeat(6,1fr)}
-@media(max-width:900px){.g2,.g3,.g4,.g6{grid-template-columns:1fr 1fr}}
-@media(max-width:560px){.g2,.g3,.g4,.g6{grid-template-columns:1fr}}
+.grid{display:grid;gap:12px}.g2{grid-template-columns:repeat(2,1fr)}.g3{grid-template-columns:repeat(3,1fr)}.g4{grid-template-columns:repeat(4,1fr)}.g5{grid-template-columns:repeat(5,1fr)}.g6{grid-template-columns:repeat(6,1fr)}
+@media(max-width:900px){.g2,.g3,.g4,.g5,.g6{grid-template-columns:1fr 1fr}}
+@media(max-width:560px){.g2,.g3,.g4,.g5,.g6{grid-template-columns:1fr}}
 .stat{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
 .stat .k{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.04em}.stat .v{font-size:22px;font-weight:700;margin-top:4px}
 table{width:100%;border-collapse:collapse;background:var(--card)}

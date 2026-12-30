@@ -1,18 +1,14 @@
 {% extends "base.html" %}{% block title %}{{ v.visit_no }}{% endblock %}
 {% block content %}
-{% set approved = v.status == 'Completed' %}
-{% set editable = v.status in ('Registered', 'Sample Collected') %}
+{% set ready = v.status == 'Completed' %}
 <div class="row"><h1>Visit {{ v.visit_no }}</h1><span class="badge b-{{ v.status|replace(' ','') }}">{{ v.status }}</span>
   <div class="right row">
-    {% if editable %}<a class="btn sec" href="{{ url_for('visit_edit', vid=v.id) }}">Edit tests / billing</a>{% endif %}
+    <a class="btn sec" href="{{ url_for('visit_edit', vid=v.id) }}">Edit tests / billing</a>
     <a class="btn sec" target="_blank" href="{{ url_for('receipt_pdf', vid=v.id) }}">Receipt PDF</a>
-    <a class="btn {{ 'sec' if approved else '' }}" href="{{ url_for('results', vid=v.id) }}">{{ 'View results' if approved else ('Review & approve' if is_admin and v.status in ('Awaiting Approval','Amending') else 'Enter results') }}</a>
-    <a class="btn" target="_blank" href="{{ url_for('report_pdf', vid=v.id) }}">{{ 'Report PDF' if approved else 'Draft PDF' }}</a>
+    <a class="btn {{ 'sec' if ready else '' }}" href="{{ url_for('results', vid=v.id) }}">{{ 'Edit results' if ready else 'Enter results' }}</a>
+    <a class="btn" target="_blank" href="{{ url_for('report_pdf', vid=v.id) }}">Report PDF</a>
   </div>
 </div>
-{% if approved %}<div class="lockbar">🔒 Report approved by {{ v.approved_by }} on {{ v.approved_at }}{% if v.report_version > 1 %} · Version {{ v.report_version }} (amended){% endif %}. Results are locked.</div>
-{% elif v.status == 'Awaiting Approval' %}<div class="flash info">Results submitted. Waiting for the doctor's approval before the report can be issued.</div>
-{% elif v.status == 'Amending' %}<div class="flash error">Report is being amended: {{ v.amend_reason }}. Approve it again to issue the corrected version.</div>{% endif %}
 <div class="grid g3">
   <div class="card"><h3 style="margin-top:0">Patient</h3>
     <a href="{{ url_for('patient_detail', pid=v.patient_id) }}"><b>{{ v.patient_name }}</b></a> ({{ v.patient_no }})<br>
@@ -58,22 +54,7 @@
   </table></div>
 </div>
 
-{% if versions %}
-<div class="card"><h3 style="margin-top:0">Report versions</h3>
-  <div class="tablewrap"><table>
-  <tr><th>Version</th><th>Approved by</th><th>Approved on</th><th>Reason for amendment</th><th></th></tr>
-  {% for r in versions %}<tr><td>{{ r.version }}{{ ' (current)' if loop.first and approved }}</td><td>{{ r.approved_by }}</td><td>{{ r.approved_at }}</td><td>{{ r.amend_reason or '—' }}</td>
-  <td><a class="btn sm sec" target="_blank" href="{{ url_for('report_pdf', vid=v.id, v=r.version) }}">PDF</a></td></tr>{% endfor %}
-  </table></div>
-  {% if approved and is_admin %}
-  <form method="post" action="{{ url_for('visit_amend', vid=v.id) }}" class="row" style="margin-top:10px" onsubmit="return confirm('Unlock this approved report for correction? The current version stays in the history.')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <input name="reason" required minlength="5" placeholder="Reason for amendment (printed on the corrected report)" style="flex:1">
-    <button class="btn sm danger">Amend report</button></form>
-  {% endif %}
-</div>
-{% endif %}
-
-{% if is_admin and not approved %}
+{% if is_admin %}
 <form method="post" action="{{ url_for('visit_delete', vid=v.id) }}" onsubmit="return confirm('Permanently delete this visit, its results and commission records?')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <button class="btn danger sm">Delete visit</button></form>
 {% endif %}
