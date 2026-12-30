@@ -227,6 +227,15 @@ def save_visit(form, visit_id=None):
     if ref == "Hospital" and not hospital_id:
         raise ValueError("Please select the referring hospital")
 
+    # Visit date: never earlier than today (a date already saved on an old visit may stay as it is).
+    vdate = (form.get("visit_date") or "").replace("T", " ").strip()
+    old_date = None
+    if visit_id:
+        row = db.execute("SELECT visit_date FROM visits WHERE id=?", (visit_id,)).fetchone()
+        old_date = row[0] if row else None
+    if vdate and vdate[:16] != (old_date or "")[:16] and vdate[:10] < date.today().isoformat():
+        raise ValueError("The visit date cannot be a previous date.")
+
     pkg_ids = [fint(x) for x in form.getlist("package_ids") if fint(x)]
     test_ids = [fint(x) for x in form.getlist("test_ids") if fint(x)]
     if not pkg_ids and not test_ids:

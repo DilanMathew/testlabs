@@ -9,7 +9,7 @@ Desktop software for a blood-collection / pathology lab. It runs on the lab's ow
 - Billing, discounts, part-payments and a receipt PDF
 - Result entry with automatic High/Low flags
 - **Simple results workflow**: enter results, mark the report ready, print. Results can be **corrected at any time**, and every change is recorded in the activity log.
-- PDF report on the lab's **letterhead** (blue/red bands, SB logo, address, faded logo watermark), printed on plain A4. Same layout as the lab's printed forms: Investigation Done | Result | Unit | Normal, abnormal values in bold with H/L, and space for the Laboratory Technologist to sign.
+- PDF report on the lab's **letterhead** (blue/red bands, SB logo, address, faded logo watermark), printed on plain A4. Same layout as the lab's printed forms: Investigation Done | Result | Unit | Normal, abnormal values in bold, and space for the Laboratory Technologist to sign.
 - **Logins** for the doctor/owner (full access) and technicians (no access to money, commissions or settings), with an **activity log** of who did what
 - **Automatic daily backup** to this PC and to a USB drive or cloud folder, plus one-click restore
 - **Licence key** with expiry and grace period. An expired licence only pauses *new* registrations; old data always stays available.

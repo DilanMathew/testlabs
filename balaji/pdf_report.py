@@ -4,7 +4,7 @@ PDF lab report and receipt on the lab's letterhead.
 The letterhead (blue/red bands, SB logo, name, address, phone numbers, faded logo in the middle,
 "For ... / Laboratory Technologist" signature block) is drawn on every page, so reports are
 printed on plain A4 paper. The results follow the lab's printed forms: one section per department,
-columns Investigation Done | Result | Unit | Normal, abnormal values in bold with H / L.
+columns Investigation Done | Result | Unit | Normal, abnormal values in bold.
 """
 import os
 import sys
@@ -226,7 +226,7 @@ def _results_table(items, header):
             continue
         flag = r["flag"]
         val = escape(str(r["value"]))
-        val_p = Paragraph(f"<b>{val}</b>&nbsp;&nbsp;<b>{flag}</b>" if flag else val, S_CELL)
+        val_p = Paragraph(f"<b>{val}</b>" if flag else val, S_CELL)   # abnormal: bold, no H / L letters
         data.append([P(r["name"], S_IND if r.get("indent") else S_CELL), val_p, P(r["unit"], S_NORM),
                      P(range_text(r["low"], r["high"], r["ref_text"], r["normal_value"]), S_NORM)])
     t = Table(data, colWidths=COLS, repeatRows=1 if header else 0)

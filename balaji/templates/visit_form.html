@@ -82,7 +82,7 @@
   <div class="small muted {{ 'hidden' if not is_admin }}" id="commline"></div>
   <div style="margin-top:8px"><label>Amount paid now ({{ settings.currency }})</label><input type="number" step="0.01" min="0" name="paid_amount" id="paid" value="{{ visit.paid_amount|num if visit else (request.form.paid_amount or '') }}"><a href="#" class="small" id="fullpay">pay full amount</a></div>
   <div style="margin-top:8px"><label>Payment mode</label><select name="payment_mode">{% for m in ['Cash','UPI','Card','Bank Transfer','Insurance','Credit'] %}<option {{ 'selected' if visit and visit.payment_mode==m }}>{{ m }}</option>{% endfor %}</select></div>
-  <div style="margin-top:8px"><label>Visit date & time</label><input type="datetime-local" name="visit_date" value="{{ visit.visit_date.replace(' ','T')[:16] if visit else '' }}"><div class="small muted">Leave empty for now</div></div>
+  <div style="margin-top:8px"><label>Visit date & time</label><input type="datetime-local" name="visit_date" min="{{ today }}T00:00" value="{{ visit.visit_date.replace(' ','T')[:16] if visit else '' }}"><div class="small muted">Leave empty for now. Previous dates are not allowed.</div></div>
   <div style="margin-top:8px"><label>Clinical notes / symptoms</label><textarea name="clinical_notes" rows="2">{{ visit.clinical_notes if visit and visit.clinical_notes else '' }}</textarea></div>
   <button class="btn" style="width:100%;margin-top:12px;padding:10px">{{ 'Save changes' if visit else 'Register visit' }}</button>
 </div>

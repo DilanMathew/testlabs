@@ -161,6 +161,15 @@ for url in ["/","/visits","/patients","/patients/1","/visits/1","/visits/1/resul
 # admin can delete a completed visit (after the restore above, visit 1 still exists)
 check(post(adm, "/visits/1/delete", {}, page="/visits/1").status_code == 302 and connect().execute("select count(*) from visits where id=1").fetchone()[0]==0, "admin can delete a completed visit")
 # logout
+# 10b. previous visit dates are refused; today and later are fine
+from datetime import datetime as _dt
+yday = (date.today() - timedelta(days=1)).isoformat() + "T10:00"
+r = post(adm, "/visits/new", {"name":"Past Date","referral_type":"Self","test_ids":["2"],"visit_date": yday})
+check(b"cannot be a previous date" in r.data, "previous visit date refused")
+r = post(adm, "/visits/new", {"name":"Today Date","referral_type":"Self","test_ids":["2"],
+                              "visit_date": date.today().isoformat() + "T23:59"})
+check(r.status_code == 302, "today's visit date accepted")
+
 # 11. lab catalog: sections, deleted tests, child ranges, number formatting
 from balaji.ranges import limits_for, range_text, is_child
 cat = {r["code"]: r for r in connect().execute("select * from tests")}
