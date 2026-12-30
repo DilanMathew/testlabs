@@ -118,8 +118,14 @@ def restore(path):
     run_backup("before_restore")
     with _lock:
         live = dbm.connect()
+        # backup settings describe this PC (USB folder, last backup times), not the restored data: keep them
+        keep = live.execute("SELECT key, value FROM settings WHERE key LIKE 'backup_%'").fetchall()
         try:
             mem.backup(live)
+            for k, v in keep:
+                live.execute("INSERT INTO settings(key, value) VALUES (?,?) "
+                             "ON CONFLICT(key) DO UPDATE SET value=excluded.value", (k, v))
+            live.commit()
         finally:
             mem.close()
             live.close()

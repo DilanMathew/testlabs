@@ -55,7 +55,7 @@
 </div>
 
 {% if is_admin %}
-<form method="post" action="{{ url_for('visit_delete', vid=v.id) }}" onsubmit="return confirm('Permanently delete this visit, its results and commission records?')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<form method="post" action="{{ url_for('visit_delete', vid=v.id) }}" onsubmit="return window.confirm('Permanently delete this visit, its results and commission records?')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <button class="btn danger sm">Delete visit</button></form>
 {% endif %}
 {% endblock %}

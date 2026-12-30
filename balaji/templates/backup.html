@@ -30,7 +30,7 @@
 {% for b in backups %}<tr><td>{{ b.when }}</td><td>{{ b.where }}</td><td class="small">{{ b.name }}</td><td class="r">{{ b.size_kb }} KB</td>
 <td class="row">
   <a class="btn sm sec" href="{{ url_for('backup_download', name=b.name, where=b.where) }}">Download</a>
-  <form method="post" action="{{ url_for('backup_restore') }}" class="row" onsubmit="return confirm('Replace ALL current data with this backup from {{ b.when }}? A safety copy of the current data is saved first.')">
+  <form method="post" action="{{ url_for('backup_restore') }}" class="row" onsubmit="return window.confirm('Replace ALL current data with this backup from {{ b.when }}? A safety copy of the current data is saved first.')">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="name" value="{{ b.name }}"><input type="hidden" name="where" value="{{ b.where }}">
     <input name="confirm" placeholder="type RESTORE" style="width:110px" required><button class="btn sm danger">Restore</button>
   </form>
