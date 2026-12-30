@@ -13,7 +13,12 @@ from . import db as dbm
 from . import licence as lic
 from .db import get_db, get_settings, next_number, now
 from .pdf_report import build_receipt, build_report
-from .ranges import FLAG_LABEL, compute_flag, limits_for, range_text
+from .catalog import SECTION_ORDER
+from .ranges import FLAG_LABEL, age_in_years, compute_flag, is_child, limits_for, range_text
+
+# SQL that sorts tests in report-section order (Haematology, Biochemistry, ...), then catalog order.
+SECTION_SORT = ("CASE category " + " ".join(f"WHEN '{c}' THEN {i}" for i, c in enumerate(SECTION_ORDER))
+                + " ELSE 99 END")
 from .security import (ROLES, attempt_login, audit, csrf_token, current_user, guard, hash_password,
                        is_admin, login_user, password_problem)
 
@@ -199,7 +204,7 @@ def form_lookups():
         doctors=db.execute("""SELECT d.*, h.name AS hospital_name FROM doctors d
                               LEFT JOIN hospitals h ON h.id=d.hospital_id WHERE d.active=1 ORDER BY d.name""").fetchall(),
         hospitals=db.execute("SELECT * FROM hospitals WHERE active=1 ORDER BY name").fetchall(),
-        tests=db.execute("SELECT * FROM tests WHERE active=1 ORDER BY category, name").fetchall(),
+        tests=db.execute(f"SELECT * FROM tests WHERE active=1 ORDER BY {SECTION_SORT}, id").fetchall(),
         packages=db.execute("""SELECT pk.*, GROUP_CONCAT(pt.test_id) AS test_ids,
                                       (SELECT GROUP_CONCAT(t.code, ', ') FROM package_tests x JOIN tests t ON t.id=x.test_id
                                        WHERE x.package_id=pk.id) AS test_codes
@@ -370,10 +375,12 @@ def visits():
 def visit_items(vid):
     db = get_db()
     pkgs = db.execute("SELECT * FROM visit_packages WHERE visit_id=?", (vid,)).fetchall()
-    tests = db.execute("""SELECT vt.*, t.code, t.name, t.category, t.sample_type, vp.name AS package_name
+    tests = db.execute(f"""SELECT vt.*, t.code, t.name, t.category, t.sample_type, t.report_note,
+                                 vp.name AS package_name
                           FROM visit_tests vt JOIN tests t ON t.id=vt.test_id
                           LEFT JOIN visit_packages vp ON vp.id=vt.visit_package_id
-                          WHERE vt.visit_id=? ORDER BY t.category, t.name""", (vid,)).fetchall()
+                          WHERE vt.visit_id=? ORDER BY {SECTION_SORT.replace("category", "t.category")}, t.id""",
+                       (vid,)).fetchall()
     return pkgs, tests
 
 
@@ -427,9 +434,10 @@ def visit_delete(vid):
 
 
 # --------------------------------------------------------------------------- results
-def report_sections(vid, gender, live=False):
-    """Tests of a visit with their parameters and saved results."""
+def report_sections(vid, v, live=False):
+    """Tests of a visit with their parameters and saved results, in report-section order."""
     db = get_db()
+    gender, years = v["gender"], age_in_years(v["age"], v["age_unit"])
     _, tests = visit_items(vid)
     saved = {r["parameter_id"]: r for r in db.execute("SELECT * FROM results WHERE visit_id=?", (vid,))}
     sections = []
@@ -443,19 +451,21 @@ def report_sections(vid, gender, live=False):
             if r is not None and not live:
                 low, high, text, normal, unit = r["ref_low"], r["ref_high"], r["ref_text"], r["normal_value"], r["unit"]
             else:
-                low, high = limits_for(p, gender)
+                low, high = limits_for(p, gender, years)
                 text, normal, unit = p["ref_text"], p["normal_value"], p["unit"]
+                if is_child(p, years):
+                    text = "See age-wise table below"
             rows.append(dict(pid=p["id"], name=p["name"], unit=unit or "", low=low, high=high,
                              ref_text=text or "", normal_value=normal or "", options=p["options"] or "",
                              value=r["value"] if r else "", flag=r["flag"] if r else ""))
         sections.append(dict(test_id=t["test_id"], code=t["code"], name=t["name"], category=t["category"],
-                             sample_type=t["sample_type"], rows=rows))
+                             sample_type=t["sample_type"], note=t["report_note"] or "", rows=rows))
     return sections
 
 
 def _save_results(vid, v):
     db = get_db()
-    for s in report_sections(vid, v["gender"], live=True):
+    for s in report_sections(vid, v, live=True):
         for r in s["rows"]:
             key = f"p_{r['pid']}"
             if key not in request.form:
@@ -493,7 +503,7 @@ def results(vid):
             flash("Results saved", "ok")
         db.commit()
         return redirect(url_for("visit_detail", vid=vid))
-    sections = report_sections(vid, v["gender"], live=True)
+    sections = report_sections(vid, v, live=True)
     saved = {r["parameter_id"]: r["value"] for r in db.execute("SELECT * FROM results WHERE visit_id=?", (vid,))}
     for s in sections:
         for r in s["rows"]:
@@ -516,7 +526,7 @@ def report_pdf(vid):
     db = get_db()
     v = load_visit(vid)
     patient = db.execute("SELECT * FROM patients WHERE id=?", (v["patient_id"],)).fetchone()
-    sections = report_sections(vid, v["gender"])
+    sections = report_sections(vid, v)
     pdf = build_report(get_settings(), v, patient, referred_by(v), sections, **_branding())
     safe = "".join(c for c in patient["name"] if c.isalnum() or c in " -_").strip().replace(" ", "_")
     return _pdf_response(pdf, f"{v['visit_no']}_{safe}.pdf", request.args.get("download"))
@@ -529,7 +539,8 @@ def receipt_pdf(vid):
     patient = db.execute("SELECT * FROM patients WHERE id=?", (v["patient_id"],)).fetchone()
     pkgs, tests = visit_items(vid)
     lines = [(f"Package: {p['name']}", p["price"]) for p in pkgs]
-    lines += [(f"{t['name']} ({t['code']})", t["price"]) for t in tests if not t["visit_package_id"]]
+    lines += [(t["name"] if f"({t['code']})" in t["name"] else f"{t['name']} ({t['code']})", t["price"])
+              for t in tests if not t["visit_package_id"]]
     pdf = build_receipt(get_settings(), v, patient, referred_by(v), lines, logo_path=branding_file("logo"))
     return _pdf_response(pdf, f"Receipt_{v['visit_no']}.pdf", request.args.get("download"))
 
@@ -714,7 +725,7 @@ def tests():
     if q:
         sql += " WHERE t.name LIKE ? OR t.code LIKE ? OR t.category LIKE ?"
         args = [f"%{q}%"] * 3
-    rows = get_db().execute(sql + " ORDER BY t.category, t.name", args).fetchall()
+    rows = get_db().execute(sql + f" ORDER BY {SECTION_SORT.replace('category', 't.category')}, t.id", args).fetchall()
     return render_template("tests.html", rows=rows, q=q)
 
 
@@ -729,37 +740,40 @@ def test_form(tid=None):
         f = request.form
         vals = (f.get("code", "").strip().upper(), f.get("name", "").strip(), f.get("category", "").strip() or "General",
                 f.get("sample_type"), fnum(f.get("price"), 0), 1 if f.get("fasting") else 0, f.get("notes"),
-                1 if f.get("active") else 0)
+                1 if f.get("active") else 0, (f.get("report_note") or "").replace("\r\n", "\n").strip())
         if not vals[0] or not vals[1]:
             flash("Code and name are required", "error")
             return redirect(request.url)
         try:
             if tid:
                 db.execute("""UPDATE tests SET code=?, name=?, category=?, sample_type=?, price=?, fasting=?, notes=?,
-                              active=? WHERE id=?""", (*vals, tid))
+                              active=?, report_note=? WHERE id=?""", (*vals, tid))
             else:
-                tid = db.execute("""INSERT INTO tests(code, name, category, sample_type, price, fasting, notes, active)
-                                    VALUES (?,?,?,?,?,?,?,?)""", vals).lastrowid
+                tid = db.execute("""INSERT INTO tests(code, name, category, sample_type, price, fasting, notes, active,
+                                    report_note) VALUES (?,?,?,?,?,?,?,?,?)""", vals).lastrowid
         except sqlite3.IntegrityError:
             flash(f"Test code {vals[0]} already exists", "error")
             return redirect(request.url)
         keep = []
-        cols = ["pid", "pname", "unit", "low", "high", "lowf", "highf", "text", "normal", "options"]
+        cols = ["pid", "pname", "unit", "low", "high", "lowf", "highf", "text", "normal", "options", "adult"]
         lists = {c: f.getlist(c) for c in cols}
         for i, name in enumerate(lists["pname"]):
             name = name.strip()
             if not name:
                 continue
             row = (name, lists["unit"][i], fnum(lists["low"][i]), fnum(lists["high"][i]), fnum(lists["lowf"][i]),
-                   fnum(lists["highf"][i]), lists["text"][i], lists["normal"][i], lists["options"][i], i)
+                   fnum(lists["highf"][i]), lists["text"][i], lists["normal"][i], lists["options"][i], i,
+                   1 if i < len(lists["adult"]) and lists["adult"][i] == "1" else 0)
             pid = fint(lists["pid"][i])
             if pid:
                 db.execute("""UPDATE parameters SET name=?, unit=?, ref_low=?, ref_high=?, ref_low_f=?, ref_high_f=?,
-                              ref_text=?, normal_value=?, options=?, sort_order=?, active=1 WHERE id=? AND test_id=?""",
+                              ref_text=?, normal_value=?, options=?, sort_order=?, adult_only=?, active=1
+                              WHERE id=? AND test_id=?""",
                            (*row, pid, tid))
             else:
                 pid = db.execute("""INSERT INTO parameters(name, unit, ref_low, ref_high, ref_low_f, ref_high_f,
-                                    ref_text, normal_value, options, sort_order, test_id) VALUES (?,?,?,?,?,?,?,?,?,?,?)""",
+                                    ref_text, normal_value, options, sort_order, adult_only, test_id)
+                                    VALUES (?,?,?,?,?,?,?,?,?,?,?,?)""",
                                  (*row, tid)).lastrowid
             keep.append(pid)
         # Remove dropped parameters (deactivate if already used in results, so old reports stay intact)
@@ -777,7 +791,7 @@ def test_form(tid=None):
         return redirect(url_for("tests"))
     params = db.execute("SELECT * FROM parameters WHERE test_id=? AND active=1 ORDER BY sort_order, id",
                         (tid,)).fetchall() if tid else []
-    categories = [r[0] for r in db.execute("SELECT DISTINCT category FROM tests ORDER BY category")]
+    categories = list(dict.fromkeys(SECTION_ORDER + [r[0] for r in db.execute("SELECT DISTINCT category FROM tests")]))
     return render_template("test_form.html", t=t, params=params, categories=categories)
 
 
@@ -819,7 +833,7 @@ def package_form(pkid=None):
         flash("Package saved", "ok")
         return redirect(url_for("packages"))
     sel = {r[0] for r in db.execute("SELECT test_id FROM package_tests WHERE package_id=?", (pkid,))} if pkid else set()
-    all_tests = db.execute("SELECT * FROM tests WHERE active=1 ORDER BY category, name").fetchall()
+    all_tests = db.execute(f"SELECT * FROM tests WHERE active=1 ORDER BY {SECTION_SORT}, id").fetchall()
     return render_template("package_form.html", pk=pk, sel=sel, tests=all_tests)
 
 

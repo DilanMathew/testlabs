@@ -1,7 +1,7 @@
 {% extends "base.html" %}{% block title %}Log in{% endblock %}
 {% block content %}
 <div class="authbox card">
-  {% if has_logo %}<p style="text-align:center"><img src="{{ url_for('branding_image', kind='logo') }}" style="max-height:70px" alt=""></p>{% endif %}
+  <p style="text-align:center"><img src="{{ url_for('branding_image', kind='logo') if has_logo else url_for('static', filename='sb_logo.png') }}" style="max-height:70px" alt=""></p>
   <h1>{{ settings.lab_name }}</h1>
   <form method="post">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

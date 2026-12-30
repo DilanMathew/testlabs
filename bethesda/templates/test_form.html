@@ -16,7 +16,7 @@
   <h3 style="margin-top:0">Parameters & reference ranges</h3>
   <p class="small muted">Low / High = normal limits (leave one empty for "&lt; X" or "&gt; X"). Female Low/High override them for female patients. "Normal value" is for qualitative results (e.g. Negative) – any other result is flagged. Options are suggestions shown while typing, separated by |.</p>
   <div class="tablewrap"><table class="ptable" id="ptable">
-    <tr><th>Parameter</th><th>Unit</th><th>Low</th><th>High</th><th>Female low</th><th>Female high</th><th>Reference note</th><th>Normal value</th><th>Options</th><th></th></tr>
+    <tr><th>Parameter</th><th>Unit</th><th>Low</th><th>High</th><th>Female low</th><th>Female high</th><th>Reference note</th><th>Normal value</th><th>Options</th><th title="Flag only for patients aged 18 and above">Adults only</th><th></th></tr>
     {% for p in params + [None] %}
     <tr class="prow">
       <td><input type="hidden" name="pid" value="{{ p.id if p else '' }}"><input name="pname" value="{{ p.name if p else '' }}"></td>
@@ -28,16 +28,22 @@
       <td><input name="text" value="{{ p.ref_text or '' if p else '' }}"></td>
       <td><input name="normal" value="{{ p.normal_value or '' if p else '' }}" style="width:95px"></td>
       <td><input name="options" value="{{ p.options or '' if p else '' }}"></td>
+      <td><select name="adult" style="width:70px"><option value="0">No</option><option value="1" {{ 'selected' if p and p.adult_only }}>Yes</option></select></td>
       <td><button type="button" class="btn sm danger" onclick="this.closest('tr').querySelector('[name=pname]').value='';this.closest('tr').style.display='none'">✕</button></td>
     </tr>
     {% endfor %}
   </table></div>
   <button type="button" class="btn sm sec" style="margin-top:8px" onclick="addRow()">+ Add parameter</button>
 </div>
+<div class="card">
+  <h3 style="margin-top:0">Note / reference table printed under the results</h3>
+  <p class="small muted">Optional. Lines with " | " become a table (first line is the header). Other lines print as a heading or note. Leave an empty line between two tables.</p>
+  <textarea name="report_note" rows="8" class="mono" style="width:100%">{{ t.report_note or '' if t else '' }}</textarea>
+</div>
 <div class="row"><button class="btn">Save test</button><a class="btn sec" href="{{ url_for('tests') }}">Cancel</a></div>
 </form>
 {% endblock %}
 {% block scripts %}<script>
 function addRow(){ const rows = document.querySelectorAll('.prow'), r = rows[rows.length-1].cloneNode(true);
-  r.style.display=''; r.querySelectorAll('input').forEach(i => i.value=''); document.querySelector('#ptable tbody').appendChild(r); }
+  r.style.display=''; r.querySelectorAll('input').forEach(i => i.value=''); r.querySelectorAll('select').forEach(x => x.value='0'); document.querySelector('#ptable tbody').appendChild(r); }
 </script>{% endblock %}

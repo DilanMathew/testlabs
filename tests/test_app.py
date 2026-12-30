@@ -161,6 +161,20 @@ for url in ["/","/visits","/patients","/patients/1","/visits/1","/visits/1/resul
 # admin can delete a completed visit (after the restore above, visit 1 still exists)
 check(post(adm, "/visits/1/delete", {}, page="/visits/1").status_code == 302 and connect().execute("select count(*) from visits where id=1").fetchone()[0]==0, "admin can delete a completed visit")
 # logout
+# 11. lab catalog: sections, deleted tests, child ranges, number formatting
+from bethesda.ranges import limits_for, range_text, is_child
+cat = {r["code"]: r for r in connect().execute("select * from tests")}
+check(all(c in cat for c in ["CBC","LIPID","LFT","WIDAL","TFT","FSH","LH","AMH","BHCG","PSA","CA125","VITD","VITB12","URINE","STOOL"]),
+      "catalog has the lab's tests")
+check(not any(c in cat for c in ["IRON","LIPASE","DDIMER","TROPI","CKMB"]), "old tests removed")
+check({r[0] for r in connect().execute("select distinct category from tests")} <=
+      {"Haematology","Biochemistry","Serology","Thyroid","Fertility Hormones","Tumour Markers","Vitamins","Clinical Pathology"},
+      "every test belongs to a report section")
+tsh = connect().execute("select p.* from parameters p join tests t on t.id=p.test_id where t.code='TSH'").fetchone()
+check(limits_for(tsh, "Male", 8) == (None, None) and limits_for(tsh, "Male", 40) == (0.3, 4.3), "adult-only ranges not applied to children")
+check(cat["LIPID"]["report_note"].startswith("Lipid risk levels"), "lipid risk table stored")
+check(range_text(0.2, 1.0) == "0.2 - 1.0" and range_text(150000, 450000) == "1,50,000 - 4,50,000" and range_text(None, 37) == "Upto 37",
+      "ranges printed like the lab's forms")
 post(adm, "/logout", {}, page="/"); check(adm.get("/visits").status_code == 302, "logout works")
 print(f"ALL {len(PASS)} CHECKS PASSED")
 shutil.rmtree(TMP, ignore_errors=True)

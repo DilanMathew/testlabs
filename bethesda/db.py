@@ -200,17 +200,17 @@ CREATE INDEX IF NOT EXISTS ix_visits_patient ON visits(patient_id);
 """
 
 DEFAULT_SETTINGS = {
-    "lab_name": "Balaji X Rays",
-    "lab_tagline": "X-Ray & Diagnostic Laboratory",
-    "lab_address": "Address line, City - PIN",
-    "lab_phone": "+91 00000 00000",
-    "lab_email": "info@balajixrays.example",
+    "lab_name": "Sri Balaji X-Ray, E.C.G. & Clinical Laboratory",
+    "lab_tagline": "",
+    "lab_address": "208/4, V.E. Road, Tuticorin - 628 003.",
+    "lab_phone": "2337586",
+    "lab_mobile": "96887 15577",
+    "lab_email": "",
     "pathologist_name": "Dr. Pathologist Name",
     "pathologist_qualification": "MD (Pathology)",
     "technician_name": "",
     "currency": "Rs.",
-    "report_footer": "Results relate only to the sample tested. Please correlate clinically. "
-                     "Reference ranges are for adults unless stated otherwise.",
+    "report_footer": "We Wish You A Speedy Recovery.",
     "default_doctor_commission": "10",
     "default_hospital_commission": "15",
     "backup_dir": "",            # external folder: USB drive or a cloud-synced folder
@@ -227,6 +227,8 @@ MIGRATIONS = {
         "amend_reason": "TEXT",
         "created_by": "TEXT",
     },
+    "tests": {"report_note": "TEXT"},
+    "parameters": {"adult_only": "INTEGER NOT NULL DEFAULT 0"},
 }
 
 
@@ -282,24 +284,35 @@ def init_db():
     conn.execute("INSERT OR IGNORE INTO settings(key, value) VALUES ('installed_on', ?)", (now()[:10],))
     for k, v in DEFAULT_SETTINGS.items():
         conn.execute("INSERT OR IGNORE INTO settings(key, value) VALUES (?, ?)", (k, v))
-    if conn.execute("SELECT COUNT(*) FROM tests").fetchone()[0] == 0:
+    have_tests = conn.execute("SELECT COUNT(*) FROM tests").fetchone()[0]
+    version = (conn.execute("SELECT value FROM settings WHERE key='catalog_version'").fetchone() or [None])[0]
+    no_visits = conn.execute("SELECT COUNT(*) FROM visits").fetchone()[0] == 0
+    if not have_tests or (version != catalog.CATALOG_VERSION and no_visits):
+        # New install, or an install that has not been used yet: load the current test list.
+        # (Once patients exist the catalog is never replaced automatically.)
+        conn.execute("DELETE FROM package_tests")
+        conn.execute("DELETE FROM packages")
+        conn.execute("DELETE FROM parameters")
+        conn.execute("DELETE FROM tests")
         seed_catalog(conn)
+    conn.execute("INSERT INTO settings(key, value) VALUES ('catalog_version', ?) "
+                 "ON CONFLICT(key) DO UPDATE SET value=excluded.value", (catalog.CATALOG_VERSION,))
     conn.commit()
     conn.close()
 
 
 def seed_catalog(conn):
-    for code, name, cat, sample, price, fasting, params in catalog.TESTS:
+    for code, name, cat, sample, price, fasting, params, note in catalog.TESTS:
         cur = conn.execute(
-            "INSERT INTO tests(code, name, category, sample_type, price, fasting) VALUES (?,?,?,?,?,?)",
-            (code, name, cat, sample, price, fasting))
+            "INSERT INTO tests(code, name, category, sample_type, price, fasting, report_note) VALUES (?,?,?,?,?,?,?)",
+            (code, name, cat, sample, price, fasting, note))
         tid = cur.lastrowid
-        for i, (pname, unit, lo, hi, lof, hif, text, normal, options) in enumerate(params):
+        for i, (pname, unit, lo, hi, lof, hif, text, normal, options, adult) in enumerate(params):
             conn.execute(
                 """INSERT INTO parameters(test_id, name, unit, ref_low, ref_high, ref_low_f, ref_high_f,
-                                          ref_text, normal_value, options, sort_order)
-                   VALUES (?,?,?,?,?,?,?,?,?,?,?)""",
-                (tid, pname, unit, lo, hi, lof, hif, text, normal, options, i))
+                                          ref_text, normal_value, options, sort_order, adult_only)
+                   VALUES (?,?,?,?,?,?,?,?,?,?,?,?)""",
+                (tid, pname, unit, lo, hi, lof, hif, text, normal, options, i, adult))
     for code, name, price, test_codes in catalog.PACKAGES:
         cur = conn.execute("INSERT INTO packages(code, name, price) VALUES (?,?,?)", (code, name, price))
         pid = cur.lastrowid

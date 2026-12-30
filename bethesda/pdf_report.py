@@ -1,5 +1,15 @@
-"""PDF lab report: actual values vs reference (safe) limits, with a visual range bar."""
+"""
+PDF lab report and receipt on the lab's letterhead.
+
+The letterhead (blue/red bands, SB logo, name, address, phone numbers, faded logo in the middle,
+"For ... / Laboratory Technologist" signature block) is drawn on every page, so reports are
+printed on plain A4 paper. The results follow the lab's printed forms: one section per department,
+columns Investigation Done | Result | Unit | Normal, abnormal values in bold with H / L.
+"""
+import os
+import sys
 from io import BytesIO
+from itertools import groupby
 from xml.sax.saxutils import escape
 
 from reportlab.lib import colors
@@ -8,268 +18,287 @@ from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import cm
 from reportlab.lib.utils import ImageReader
-from reportlab.platypus import (Flowable, Image, KeepTogether, Paragraph, SimpleDocTemplate, Spacer,
-                                Table, TableStyle)
+from reportlab.platypus import KeepTogether, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
-from .ranges import FLAG_LABEL, _num, range_text
+from .ranges import range_text
 
-BRAND = colors.HexColor("#0b5e7e")
-LIGHT = colors.HexColor("#e8f3f7")
-RED = colors.HexColor("#c0392b")
-BLUE = colors.HexColor("#1f6fb2")
-OK_GREEN = colors.HexColor("#5cb85c")
-ZONE = colors.HexColor("#f3d6d2")
+NAVY = colors.HexColor("#262a7d")
+RED = colors.HexColor("#c8283a")
+GRID = colors.HexColor("#9aa0c8")
+LIGHT = colors.HexColor("#eef0fa")
+
+_HERE = getattr(sys, "_MEIPASS", os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+DEFAULT_LOGO = os.path.join(_HERE, "bethesda", "static", "sb_logo.png")
+WATERMARK = os.path.join(_HERE, "bethesda", "static", "sb_watermark.png")
 
 ss = getSampleStyleSheet()
-S_CELL = ParagraphStyle("cell", parent=ss["Normal"], fontSize=8.5, leading=10.5)
+S_CELL = ParagraphStyle("cell", parent=ss["Normal"], fontName="Helvetica", fontSize=9, leading=11)
 S_CELL_B = ParagraphStyle("cellb", parent=S_CELL, fontName="Helvetica-Bold")
-S_SMALL = ParagraphStyle("small", parent=S_CELL, fontSize=7.5, leading=9, textColor=colors.HexColor("#555555"))
-S_HEAD = ParagraphStyle("head", parent=S_CELL, fontName="Helvetica-Bold", textColor=colors.white)
-S_TEST = ParagraphStyle("test", parent=ss["Normal"], fontName="Helvetica-Bold", fontSize=10.5,
-                        textColor=BRAND, spaceBefore=8, spaceAfter=3)
-S_TITLE = ParagraphStyle("title", parent=ss["Normal"], fontName="Helvetica-Bold", fontSize=12,
-                         alignment=TA_CENTER, spaceBefore=4, spaceAfter=6)
-S_SIGN = ParagraphStyle("sign", parent=S_CELL, alignment=TA_CENTER)
+S_TEST = ParagraphStyle("test", parent=S_CELL, fontName="Helvetica-Bold", textColor=NAVY)
+S_IND = ParagraphStyle("ind", parent=S_CELL, leftIndent=8)
+S_HEAD = ParagraphStyle("head", parent=S_CELL, fontName="Helvetica-Bold", fontSize=8.5, textColor=NAVY)
+S_NORM = ParagraphStyle("norm", parent=S_CELL, fontSize=8.5, leading=10)
+S_SMALL = ParagraphStyle("small", parent=S_CELL, fontSize=7.5, leading=9.5)
+S_SMALL_B = ParagraphStyle("smallb", parent=S_SMALL, fontName="Helvetica-Bold")
+S_CAP = ParagraphStyle("cap", parent=S_SMALL, fontName="Helvetica-Bold", textColor=NAVY, spaceBefore=3)
+S_SECTION = ParagraphStyle("sec", parent=S_CELL, fontName="Helvetica-Bold", fontSize=10.5,
+                           textColor=colors.white, alignment=TA_CENTER)
+S_TITLE = ParagraphStyle("title", parent=S_CELL, fontName="Helvetica-Bold", fontSize=11, alignment=TA_CENTER,
+                         textColor=NAVY, spaceBefore=6, spaceAfter=4)
 S_RIGHT = ParagraphStyle("right", parent=S_CELL, alignment=TA_RIGHT)
+
+PAGE_W, PAGE_H = A4
+MARGIN_X = 1.4 * cm
+CONTENT_W = PAGE_W - 2 * MARGIN_X
+COLS = [7.0 * cm, 3.2 * cm, 2.8 * cm, CONTENT_W - 13.0 * cm]   # Investigation | Result | Unit | Normal
 
 
 def P(text, style=S_CELL):
-    return Paragraph(escape(str(text or "")).replace("\n", "<br/>"), style)
+    return Paragraph(escape(str(text if text is not None else "")).replace("\n", "<br/>"), style)
 
 
-class RangeBar(Flowable):
-    """Horizontal bar: red zones = outside limits, green = within, black marker = patient value."""
+# --------------------------------------------------------------------------- letterhead
+def _letterhead(settings, logo_path, footer_label="LABORATORY TECHNOLOGIST"):
+    logo = ImageReader(logo_path if logo_path and os.path.exists(logo_path) else DEFAULT_LOGO)
+    wm = ImageReader(WATERMARK) if os.path.exists(WATERMARK) else None
+    name = settings.get("lab_name", "").upper()
 
-    def __init__(self, value, low, high, flag, width=4.4 * cm, height=0.42 * cm):
-        super().__init__()
-        self.value, self.low, self.high, self.flag = value, low, high, flag
-        self.width, self.height = width, height
+    def draw(c, doc):
+        w, h = PAGE_W, PAGE_H
+        c.saveState()
+        # faded logo in the middle of the page (drawn first, under everything)
+        if wm:
+            iw, ih = wm.getSize()
+            ww = 11 * cm   # (faded image pre-made at ~7% strength)
+            c.drawImage(wm, (w - ww) / 2, (h - ww * ih / iw) / 2 - 1 * cm, width=ww, height=ww * ih / iw,
+                        mask="auto")
 
-    def wrap(self, *_):
-        return self.width, self.height
-
-    def draw(self):
-        v, lo, hi = self.value, self.low, self.high
-        if v is None or (lo is None and hi is None):
-            return
-        c = self.canv
-        # Build a display scale that always shows the normal band in the middle.
-        if lo is not None and hi is not None:
-            span = (hi - lo) or abs(hi) or 1
-            dmin, dmax = lo - span * 0.5, hi + span * 0.5
-        elif hi is not None:  # only an upper limit, e.g. "< 200"
-            lo_eff = 0.0 if hi > 0 else hi - abs(hi or 1)
-            dmin, dmax = lo_eff, hi * 1.6 if hi > 0 else hi + abs(hi or 1)
-        else:  # only a lower limit, e.g. "> 40"
-            dmin, dmax = 0.0 if lo > 0 else lo - abs(lo or 1), lo * 2.2 if lo > 0 else lo + abs(lo or 1)
-        dmin = min(dmin, v)
-        dmax = max(dmax, v)
-        if dmax == dmin:
-            dmax = dmin + 1
-        w, h = self.width, self.height
-        bar_y, bar_h = h * 0.3, h * 0.4
-
-        def x(val):
-            return (val - dmin) / (dmax - dmin) * w
-
-        c.setStrokeColor(colors.white)
-        c.setFillColor(ZONE)
-        c.rect(0, bar_y, w, bar_h, stroke=0, fill=1)
-        nlo = x(lo) if lo is not None else 0
-        nhi = x(hi) if hi is not None else w
-        c.setFillColor(OK_GREEN)
-        c.rect(nlo, bar_y, max(nhi - nlo, 1), bar_h, stroke=0, fill=1)
-        # marker
-        mx = x(v)
-        c.setFillColor(RED if self.flag else colors.black)
-        c.setStrokeColor(colors.white)
+        # top bands: blue, then red with a step down on the right
+        c.setFillColor(NAVY)
+        c.rect(0, h - 0.55 * cm, w, 0.55 * cm, stroke=0, fill=1)
+        c.setFillColor(RED)
         p = c.beginPath()
-        p.moveTo(mx, bar_y - 1)
-        p.lineTo(mx - 3, 0)
-        p.lineTo(mx + 3, 0)
+        p.moveTo(0, h - 0.55 * cm)
+        p.lineTo(w, h - 0.55 * cm)
+        p.lineTo(w, h - 1.25 * cm)
+        p.lineTo(w * 0.80, h - 1.25 * cm)
+        p.lineTo(w * 0.78, h - 1.0 * cm)
+        p.lineTo(0, h - 1.0 * cm)
         p.close()
         c.drawPath(p, stroke=0, fill=1)
-        c.rect(mx - 0.8, bar_y - 1, 1.6, bar_h + 2.5, stroke=0, fill=1)
 
+        # logo + name + address + phones
+        iw, ih = logo.getSize()
+        lw = 2.3 * cm
+        lh = lw * ih / iw
+        c.drawImage(logo, MARGIN_X - 0.3 * cm, h - 1.45 * cm - lh, width=lw, height=lh, mask="auto")
+        cx = (MARGIN_X + lw + w - MARGIN_X) / 2
+        size = 19
+        while c.stringWidth(name, "Times-Bold", size) > w - 2 * MARGIN_X - lw - 0.4 * cm and size > 11:
+            size -= 0.5
+        c.setFillColor(NAVY)
+        c.setFont("Times-Bold", size)
+        c.drawCentredString(cx, h - 2.15 * cm, name)
+        c.setFont("Times-Bold", 11)
+        c.drawCentredString(cx, h - 2.75 * cm, settings.get("lab_address", "").upper())
+        c.setFont("Helvetica-Bold", 10)
+        if settings.get("lab_mobile"):
+            c.drawString(MARGIN_X + lw + 0.2 * cm, h - 3.25 * cm, "Mobile: " + settings["lab_mobile"])
+        if settings.get("lab_phone"):
+            c.drawRightString(w - MARGIN_X, h - 3.25 * cm, "Phone: " + settings["lab_phone"])
 
-def _header_footer(settings, patient, visit, logo_path=None):
-    logo = ImageReader(logo_path) if logo_path else None
+        # bottom bands: red with a step up on the left, then blue
+        c.setFillColor(NAVY)
+        c.rect(0, 0, w, 0.55 * cm, stroke=0, fill=1)
+        c.setFillColor(RED)
+        p = c.beginPath()
+        p.moveTo(0, 0.55 * cm)
+        p.lineTo(w, 0.55 * cm)
+        p.lineTo(w, 1.0 * cm)
+        p.lineTo(w * 0.22, 1.0 * cm)
+        p.lineTo(w * 0.20, 1.25 * cm)
+        p.lineTo(0, 1.25 * cm)
+        p.close()
+        c.drawPath(p, stroke=0, fill=1)
 
-    def draw(canvas, doc):
-        canvas.saveState()
-        w, h = A4
-        # Header band
-        canvas.setFillColor(BRAND)
-        canvas.rect(0, h - 2.6 * cm, w, 2.6 * cm, stroke=0, fill=1)
-        x = 1.5 * cm
-        if logo:
-            iw, ih = logo.getSize()
-            box_h = 2.0 * cm
-            box_w = min(box_h * iw / ih + 0.3 * cm, 5.0 * cm)
-            canvas.setFillColor(colors.white)
-            canvas.roundRect(x - 0.15 * cm, h - 2.3 * cm, box_w, box_h, 4, stroke=0, fill=1)
-            canvas.drawImage(logo, x, h - 2.2 * cm, width=box_w - 0.3 * cm, height=box_h - 0.2 * cm,
-                             preserveAspectRatio=True, anchor="c", mask="auto")
-            x += box_w + 0.3 * cm
-        canvas.setFillColor(colors.white)
-        canvas.setFont("Helvetica-Bold", 20)
-        canvas.drawString(x, h - 1.35 * cm, settings["lab_name"])
-        canvas.setFont("Helvetica", 9)
-        canvas.drawString(x, h - 1.9 * cm, settings.get("lab_tagline", ""))
-        canvas.drawRightString(w - 1.5 * cm, h - 1.15 * cm, settings.get("lab_address", ""))
-        canvas.drawRightString(w - 1.5 * cm, h - 1.6 * cm,
-                               f"Ph: {settings.get('lab_phone', '')}   {settings.get('lab_email', '')}")
-        canvas.setFont("Helvetica-Bold", 8.5)
-        canvas.drawRightString(w - 1.5 * cm, h - 2.15 * cm,
-                               f"{patient['name']}  |  {visit['visit_no']}")
-        # Footer
-        canvas.setStrokeColor(colors.HexColor("#bbbbbb"))
-        canvas.line(1.5 * cm, 1.55 * cm, w - 1.5 * cm, 1.55 * cm)
-        canvas.setFillColor(colors.HexColor("#666666"))
-        canvas.setFont("Helvetica", 7)
-        canvas.drawString(1.5 * cm, 1.15 * cm, settings.get("report_footer", "")[:150])
-        canvas.drawRightString(w - 1.5 * cm, 0.8 * cm, f"Page {doc.page}")
-        canvas.drawString(1.5 * cm, 0.8 * cm, "This is a computer generated report.")
-        canvas.restoreState()
+        # signature block (the technologist signs by hand above the label)
+        c.setFillColor(NAVY)
+        c.setFont("Helvetica-Bold", 9.5)
+        c.drawRightString(w - MARGIN_X, 3.35 * cm, "For " + name)
+        c.drawRightString(w - MARGIN_X, 1.65 * cm, footer_label)
+        c.setFont("Helvetica-Bold", 10)
+        if settings.get("report_footer"):
+            c.drawString(MARGIN_X, 1.65 * cm, settings["report_footer"])
+        c.setFont("Helvetica", 7)
+        c.setFillColor(colors.HexColor("#555555"))
+        c.drawCentredString(w / 2, 1.35 * cm, f"Page {doc.page}")
+        c.restoreState()
     return draw
 
 
-def build_report(settings, visit, patient, referred_by, sections, logo_path=None, signature_path=None):
+def _doc(buf, title, author):
+    return SimpleDocTemplate(buf, pagesize=A4, leftMargin=MARGIN_X, rightMargin=MARGIN_X,
+                             topMargin=3.75 * cm, bottomMargin=3.9 * cm, title=title, author=author)
+
+
+def _fmt_date(ts):
+    if not ts:
+        return "-"
+    d = str(ts)[:10].split("-")
+    return f"{d[2]}-{d[1]}-{d[0]}" if len(d) == 3 else str(ts)
+
+
+def _patient_box(visit, patient, referred_by, date_label, date_value):
+    if patient["age"] is not None:
+        unit = "Yrs" if (patient["age_unit"] or "Years") == "Years" else patient["age_unit"]
+        age = f"{patient['age']} {unit}"
+    else:
+        age = "-"
+    rows = [
+        [P("NAME", S_HEAD), P(patient["name"], S_CELL_B), P("AGE / SEX", S_HEAD),
+         P(f"{age} / {patient['gender'] or '-'}")],
+        [P("REF. BY", S_HEAD), P(referred_by), P("S.No.", S_HEAD), P(visit["visit_no"])],
+        [P("PATIENT ID", S_HEAD), P(patient["patient_no"]), P(date_label, S_HEAD), P(date_value)],
+    ]
+    t = Table(rows, colWidths=[2.3 * cm, 7.6 * cm, 2.6 * cm, CONTENT_W - 12.5 * cm])
+    t.setStyle(TableStyle([
+        ("BOX", (0, 0), (-1, -1), 0.8, NAVY),
+        ("LINEBELOW", (0, 0), (-1, -2), 0.3, GRID),
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("TOPPADDING", (0, 0), (-1, -1), 3), ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
+    ]))
+    return t
+
+
+# --------------------------------------------------------------------------- notes / reference tables
+def _note_flowables(note):
+    """Text with ' | ' lines -> small tables; other lines -> captions / notes."""
+    out = []
+    for block in [b for b in note.replace("\r", "").split("\n\n") if b.strip()]:
+        rows, after = [], []
+        for line in block.split("\n"):
+            if " | " in line:
+                rows.append([c.strip() for c in line.split(" | ")])
+            elif rows:
+                after.append(line)
+            elif line.strip():
+                out.append(Paragraph(escape(line), S_CAP))
+        if rows:
+            n = max(len(r) for r in rows)
+            rows = [r + [""] * (n - len(r)) for r in rows]
+            data = [[Paragraph(escape(c), S_SMALL_B if i == 0 else S_SMALL) for c in r]
+                    for i, r in enumerate(rows)]
+            width = min(CONTENT_W, max(9 * cm, 3.4 * cm * n))
+            t = Table(data, colWidths=[width / n] * n, hAlign="LEFT")
+            t.setStyle(TableStyle([
+                ("GRID", (0, 0), (-1, -1), 0.3, GRID),
+                ("BACKGROUND", (0, 0), (-1, 0), LIGHT),
+                ("TOPPADDING", (0, 0), (-1, -1), 1.5), ("BOTTOMPADDING", (0, 0), (-1, -1), 1.5),
+            ]))
+            out.append(t)
+        for line in after:
+            out.append(Paragraph(escape(line), S_SMALL))
+        out.append(Spacer(1, 3))
+    return out
+
+
+# --------------------------------------------------------------------------- report
+def _section_heading(title):
+    t = Table([[Paragraph(escape(title.upper()), S_SECTION)]], colWidths=[6.5 * cm])
+    t.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), NAVY),
+                           ("TOPPADDING", (0, 0), (-1, -1), 3), ("BOTTOMPADDING", (0, 0), (-1, -1), 4)]))
+    return t
+
+
+def _results_table(items, header):
+    data, styles = [], [
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("LINEBELOW", (0, 0), (-1, -1), 0.3, GRID),
+        ("TOPPADDING", (0, 0), (-1, -1), 2.5), ("BOTTOMPADDING", (0, 0), (-1, -1), 2.5),
+    ]
+    if header:
+        data.append([P("INVESTIGATION DONE", S_HEAD), P("RESULT", S_HEAD), P("UNIT", S_HEAD), P("NORMAL", S_HEAD)])
+        styles += [("LINEABOVE", (0, 0), (-1, 0), 0.8, NAVY), ("LINEBELOW", (0, 0), (-1, 0), 0.8, NAVY)]
+    for kind, r in items:
+        if kind == "test":
+            data.append([P(r, S_TEST), "", "", ""])
+            styles.append(("SPAN", (0, len(data) - 1), (-1, len(data) - 1)))
+            continue
+        flag = r["flag"]
+        val = escape(str(r["value"]))
+        val_p = Paragraph(f"<b>{val}</b>&nbsp;&nbsp;<b>{flag}</b>" if flag else val, S_CELL)
+        data.append([P(r["name"], S_IND if r.get("indent") else S_CELL), val_p, P(r["unit"], S_NORM),
+                     P(range_text(r["low"], r["high"], r["ref_text"], r["normal_value"]), S_NORM)])
+    t = Table(data, colWidths=COLS, repeatRows=1 if header else 0)
+    t.setStyle(TableStyle(styles))
+    return t
+
+
+def build_report(settings, visit, patient, referred_by, sections, logo_path=None, **_ignored):
     """
-    sections: list of dicts {name, sample_type, rows:[{name, value, unit, low, high,
-                                                        ref_text, normal_value, flag}]}
+    sections: list of dicts {name, category, note, rows:[{name, value, unit, low, high,
+                                                         ref_text, normal_value, flag}]},
+              already in report-section order.
     Returns PDF bytes.
     """
     buf = BytesIO()
-    doc = SimpleDocTemplate(buf, pagesize=A4, leftMargin=1.5 * cm, rightMargin=1.5 * cm,
-                            topMargin=3.0 * cm, bottomMargin=2.0 * cm,
-                            title=f"Lab Report {visit['visit_no']}", author=settings["lab_name"])
-    story = []
+    doc = _doc(buf, f"Lab Report {visit['visit_no']}", settings.get("lab_name", ""))
+    story = [_patient_box(visit, patient, referred_by, "DATE",
+                          _fmt_date(visit["reported_at"] or visit["visit_date"])),
+             Paragraph("LABORATORY REPORT", S_TITLE)]
 
-    age = f"{patient['age']} {patient['age_unit']}" if patient["age"] is not None else "-"
-    info = [
-        [P("Patient Name", S_CELL_B), P(patient["name"]), P("Visit / Sample No.", S_CELL_B), P(visit["visit_no"])],
-        [P("Age / Gender", S_CELL_B), P(f"{age} / {patient['gender'] or '-'}"),
-         P("Patient ID", S_CELL_B), P(patient["patient_no"])],
-        [P("Referred By", S_CELL_B), P(referred_by), P("Registered On", S_CELL_B), P(visit["visit_date"])],
-        [P("Phone", S_CELL_B), P(patient["phone"] or "-"), P("Collected On", S_CELL_B),
-         P(visit["sample_collected_at"] or visit["visit_date"])],
-        [P("", S_CELL_B), P(""), P("Reported On", S_CELL_B), P(visit["reported_at"] or "-")],
-    ]
-    t = Table(info, colWidths=[3.0 * cm, 6.0 * cm, 3.4 * cm, 5.6 * cm])
-    t.setStyle(TableStyle([
-        ("BOX", (0, 0), (-1, -1), 0.6, BRAND),
-        ("BACKGROUND", (0, 0), (-1, -1), LIGHT),
-        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-        ("TOPPADDING", (0, 0), (-1, -1), 2), ("BOTTOMPADDING", (0, 0), (-1, -1), 2),
-    ]))
-    story += [t, Paragraph("LABORATORY TEST REPORT", S_TITLE)]
+    printed = [s for s in sections if any(str(r["value"] or "").strip() for r in s["rows"])]
+    for category, tests in groupby(printed, key=lambda s: s.get("category") or "Other"):
+        heading = [_section_heading(category), Spacer(1, 3)]
+        first = True
+        for s in tests:
+            rows = [r for r in s["rows"] if str(r["value"] or "").strip()]
+            items = []
+            if len(rows) > 1:
+                items.append(("test", s["name"]))
+                rows = [dict(r, indent=True) for r in rows]
+            items += [("row", r) for r in rows]
+            parts = [_results_table(items, header=first)]
+            if s.get("note"):
+                parts += _note_flowables(s["note"])
+            if first:                      # keep the section heading with its first test
+                parts = heading + parts
+            story.append(KeepTogether(parts))
+            first = False
+        story.append(Spacer(1, 8))
 
-    # Summary of out-of-range values
-    abnormal = [(s["name"], r) for s in sections for r in s["rows"] if r["flag"]]
-    total = sum(1 for s in sections for r in s["rows"] if str(r["value"] or "").strip())
-    if total:
-        if abnormal:
-            items = ", ".join(f"{escape(r['name'])} ({FLAG_LABEL[r['flag']]})" for _, r in abnormal)
-            summary = (f"<b>Summary:</b> <font color='#c0392b'><b>{len(abnormal)}</b></font> of {total} "
-                       f"parameters are outside the reference range: {items}.")
-        else:
-            summary = f"<b>Summary:</b> All {total} reported parameters are within the reference range."
-        story += [Paragraph(summary, S_CELL), Spacer(1, 4)]
-
-    col_w = [5.0 * cm, 2.3 * cm, 2.1 * cm, 3.8 * cm, 4.8 * cm]
-    for s in sections:
-        rows = [r for r in s["rows"] if str(r["value"] or "").strip()]
-        if not rows:
-            continue
-        data = [[P("Investigation", S_HEAD), P("Result", S_HEAD), P("Unit", S_HEAD),
-                 P("Reference Range", S_HEAD), P("Result vs Range", S_HEAD)]]
-        styles = [
-            ("BACKGROUND", (0, 0), (-1, 0), BRAND),
-            ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-            ("LINEBELOW", (0, 1), (-1, -1), 0.25, colors.HexColor("#dddddd")),
-            ("TOPPADDING", (0, 0), (-1, -1), 3), ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
-        ]
-        for i, r in enumerate(rows, start=1):
-            flag = r["flag"]
-            val = escape(str(r["value"]))
-            if flag:
-                color = "#1f6fb2" if flag == "L" else "#c0392b"
-                val_p = Paragraph(f"<font color='{color}'><b>{val} {flag}</b></font>", S_CELL)
-                styles.append(("BACKGROUND", (0, i), (-1, i), colors.HexColor("#fdf1ef")))
-            else:
-                val_p = Paragraph(val, S_CELL)
-            data.append([
-                P(r["name"]), val_p, P(r["unit"]),
-                P(range_text(r["low"], r["high"], r["ref_text"], r["normal_value"]), S_SMALL),
-                RangeBar(_num(r["value"]), r["low"], r["high"], flag),
-            ])
-        tbl = Table(data, colWidths=col_w, repeatRows=1)
-        tbl.setStyle(TableStyle(styles))
-        title = f"{escape(s['name'])}"
-        if s.get("sample_type"):
-            title += f" <font size=8 color='#777777'>(Sample: {escape(s['sample_type'])})</font>"
-        story.append(KeepTogether([Paragraph(title, S_TEST), tbl]) if len(rows) < 18
-                     else Table([[Paragraph(title, S_TEST)], [tbl]]))
-
-    remarks = visit["remarks"]
-    if remarks:
-        story += [Spacer(1, 8), Paragraph(f"<b>Remarks:</b> {escape(remarks)}", S_CELL)]
-
-    story += [Spacer(1, 6), Paragraph(
-        "<font color='#555555'>Legend: <b>H</b> = above reference range, <b>L</b> = below, "
-        "<b>A</b> = abnormal finding. Bar: green = reference range, red = outside, marker = your result."
-        "</font>", S_SMALL)]
+    if visit["remarks"]:
+        story += [Paragraph(f"<b>Remarks:</b> {escape(visit['remarks'])}", S_CELL), Spacer(1, 4)]
     story.append(Paragraph("<para alignment='center'>*** End of Report ***</para>", S_SMALL))
 
-    path_cell = [P(f"{settings.get('pathologist_name', '')}\n{settings.get('pathologist_qualification', '')}\n"
-                   f"Consultant Pathologist", S_SIGN)]
-    if signature_path:
-        ir = ImageReader(signature_path)
-        iw, ih = ir.getSize()
-        sh = 1.3 * cm
-        path_cell.insert(0, Image(signature_path, width=min(sh * iw / ih, 6 * cm), height=sh))
-    sign = Table([[P(f"{settings.get('technician_name', '')}\nLab Technician", S_SIGN), path_cell]],
-                 colWidths=[9 * cm, 9 * cm])
-    sign.setStyle(TableStyle([("TOPPADDING", (0, 0), (-1, -1), 4 if signature_path else 30),
-                              ("VALIGN", (0, 0), (-1, -1), "BOTTOM")]))
-    story.append(KeepTogether([Spacer(1, 10), sign]))
-
-    hf = _header_footer(settings, patient, visit, logo_path)
-    doc.build(story, onFirstPage=hf, onLaterPages=hf)
+    lh = _letterhead(settings, logo_path)
+    doc.build(story, onFirstPage=lh, onLaterPages=lh)
     return buf.getvalue()
 
 
 def build_receipt(settings, visit, patient, referred_by, lines, logo_path=None):
-    """Simple payment receipt / invoice. lines: list of (description, amount)."""
+    """Payment receipt. lines: list of (description, amount)."""
     buf = BytesIO()
-    doc = SimpleDocTemplate(buf, pagesize=A4, leftMargin=1.5 * cm, rightMargin=1.5 * cm,
-                            topMargin=3.0 * cm, bottomMargin=2.0 * cm,
-                            title=f"Receipt {visit['visit_no']}")
+    doc = _doc(buf, f"Receipt {visit['visit_no']}", settings.get("lab_name", ""))
     cur = settings.get("currency", "Rs.")
-    story = [Paragraph("PAYMENT RECEIPT", S_TITLE)]
-    info = [
-        [P("Patient", S_CELL_B), P(patient["name"]), P("Receipt / Visit No.", S_CELL_B), P(visit["visit_no"])],
-        [P("Patient ID", S_CELL_B), P(patient["patient_no"]), P("Date", S_CELL_B), P(visit["visit_date"])],
-        [P("Referred By", S_CELL_B), P(referred_by), P("Payment Mode", S_CELL_B), P(visit["payment_mode"] or "-")],
-    ]
-    t = Table(info, colWidths=[3.0 * cm, 6.0 * cm, 3.4 * cm, 5.6 * cm])
-    t.setStyle(TableStyle([("BOX", (0, 0), (-1, -1), 0.6, BRAND), ("BACKGROUND", (0, 0), (-1, -1), LIGHT)]))
-    story += [t, Spacer(1, 10)]
-    data = [[P("#", S_HEAD), P("Description", S_HEAD), P(f"Amount ({cur})", S_HEAD)]]
+    story = [_patient_box(visit, patient, referred_by, "DATE", _fmt_date(visit["visit_date"])),
+             Paragraph("PAYMENT RECEIPT", S_TITLE)]
+    data = [[P("#", S_HEAD), P("DESCRIPTION", S_HEAD), P(f"AMOUNT ({cur})", S_HEAD)]]
     for i, (desc, amt) in enumerate(lines, 1):
         data.append([P(i), P(desc), P(f"{amt:,.2f}", S_RIGHT)])
-    for label, amt in [("Gross Total", visit["gross_amount"]), ("Discount", -visit["discount"]),
-                       ("Net Payable", visit["net_amount"]), ("Paid", visit["paid_amount"]),
-                       ("Balance Due", visit["net_amount"] - visit["paid_amount"])]:
+    totals = [("Gross Total", visit["gross_amount"]), ("Discount", -visit["discount"] if visit["discount"] else 0),
+              ("Net Payable", visit["net_amount"]),
+              (f"Paid ({visit['payment_mode'] or '-'})", visit["paid_amount"]),
+              ("Balance Due", visit["net_amount"] - visit["paid_amount"])]
+    for label, amt in totals:
         data.append(["", P(label, S_CELL_B), P(f"{amt:,.2f}", S_RIGHT)])
-    tbl = Table(data, colWidths=[1.2 * cm, 12.3 * cm, 4.5 * cm])
+    tbl = Table(data, colWidths=[1.2 * cm, CONTENT_W - 5.7 * cm, 4.5 * cm])
     tbl.setStyle(TableStyle([
-        ("BACKGROUND", (0, 0), (-1, 0), BRAND),
-        ("LINEBELOW", (0, 1), (-1, -1), 0.25, colors.HexColor("#dddddd")),
-        ("LINEABOVE", (1, len(lines) + 1), (-1, len(lines) + 1), 0.8, BRAND),
+        ("LINEABOVE", (0, 0), (-1, 0), 0.8, NAVY), ("LINEBELOW", (0, 0), (-1, 0), 0.8, NAVY),
+        ("LINEBELOW", (0, 1), (-1, -1), 0.3, GRID),
+        ("LINEABOVE", (1, len(lines) + 1), (-1, len(lines) + 1), 0.8, NAVY),
     ]))
     story.append(tbl)
-    hf = _header_footer(settings, patient, visit, logo_path)
-    doc.build(story, onFirstPage=hf, onLaterPages=hf)
+    lh = _letterhead(settings, logo_path, footer_label="AUTHORISED SIGNATORY")
+    doc.build(story, onFirstPage=lh, onLaterPages=lh)
     return buf.getvalue()

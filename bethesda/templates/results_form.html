@@ -6,6 +6,7 @@
   <div class="small muted">Values outside the reference range turn red (high) or blue (low) as you type. Leave blank any parameter that was not done – it will be left out of the report. You can come back and change values at any time.</div></div>
 <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 {% for s in sections %}
+{% if loop.first or s.category != sections[loop.index0 - 1].category %}<h2>{{ s.category }}</h2>{% endif %}
 <div class="card res">
   <h3 style="margin-top:0">{{ s.name }} <span class="small muted">{{ s.code }} · {{ s.sample_type or '' }}</span></h3>
   <table>
@@ -24,6 +25,7 @@
   </tr>
   {% endfor %}
   </table>
+  {% if s.note %}<details style="margin-top:6px"><summary class="small">Reference table printed on the report</summary><pre class="mono small" style="white-space:pre-wrap">{{ s.note }}</pre></details>{% endif %}
 </div>
 {% else %}<div class="card muted">This visit has no tests.</div>{% endfor %}
 <div class="card"><label>Remarks / interpretation (printed on report)</label>

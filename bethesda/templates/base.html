@@ -4,12 +4,12 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block title %}{{ settings.lab_name }}{% endblock %} · {{ settings.lab_name }}</title>
 <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-<link rel="icon" href="{{ url_for('static', filename='icon.png') }}">
+<link rel="icon" href="{{ url_for('static', filename='sb_logo.png') }}">
 </head>
 <body>
 {% if current_user %}
 <header class="top">
-  <div class="logo">{% if has_logo %}<img src="{{ url_for('branding_image', kind='logo') }}" alt="">{% else %}🩸{% endif %} {{ settings.lab_name }}</div>
+  <div class="logo"><img src="{{ url_for('branding_image', kind='logo') if has_logo else url_for('static', filename='sb_logo.png') }}" alt=""> {{ settings.lab_name }}</div>
   <nav>
     {% set ep = request.endpoint or '' %}
     <a class="cta" href="{{ url_for('visit_new') }}">+ New Visit</a>

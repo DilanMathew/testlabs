@@ -5,11 +5,11 @@ Desktop software for a blood-collection / pathology lab. It runs on the lab's ow
 **Features**
 - Patient registration and visits, with automatic Patient IDs and Visit/Sample numbers
 - Referral tracking: Self / Doctor / Hospital, with doctor and hospital **commissions**, statements, paid/unpaid tracking and Excel export
-- 56 common tests and 4 health packages, with prices and male/female reference ranges (all editable)
+- The lab's own test list (from its report forms and Agappe CLIA kit inserts), in report sections: Haematology, Biochemistry, Serology, Thyroid, Fertility Hormones, Tumour Markers, Vitamins and Clinical Pathology. Male/female ranges, kit reference tables (age, pregnancy and cycle-phase ranges) printed under the result, and 5 packages. Everything is editable under **Tests**.
 - Billing, discounts, part-payments and a receipt PDF
 - Result entry with automatic High/Low flags
 - **Simple results workflow**: enter results, mark the report ready, print. Results can be **corrected at any time**, and every change is recorded in the activity log.
-- PDF report with the lab **logo**, the pathologist's **signature**, results vs normal range, range bars and a summary of abnormal values.
+- PDF report on the lab's **letterhead** (blue/red bands, SB logo, address, faded logo watermark), printed on plain A4. Same layout as the lab's printed forms: Investigation Done | Result | Unit | Normal, abnormal values in bold with H/L, and space for the Laboratory Technologist to sign.
 - **Logins** for the doctor/owner (full access) and technicians (no access to money, commissions or settings), with an **activity log** of who did what
 - **Automatic daily backup** to this PC and to a USB drive or cloud folder, plus one-click restore
 - **Licence key** with expiry and grace period. An expired licence only pauses *new* registrations; old data always stays available.

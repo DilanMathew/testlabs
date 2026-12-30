@@ -3,37 +3,27 @@
 <h1>Admin</h1>
 {% include "_admin_tabs.html" %}
 <div class="card">
-  <h3 style="margin-top:0">Logo &amp; signature (printed on reports)</h3>
-  <div class="grid g2">
-    {% for kind, label, hint, cur in [('logo','Lab logo','PNG or JPG. Shown on reports, receipts and the login screen.', logo), ('signature','Pathologist signature','Sign on white paper, photograph or scan it, and crop tightly. Printed on every report.', signature)] %}
-    <div>
-      <label>{{ label }}</label>
-      {% if cur %}<div style="border:1px solid var(--line);border-radius:8px;padding:8px;margin-bottom:6px;background:#fff"><img src="{{ url_for('branding_image', kind=kind) }}?t={{ range(100000)|random }}" style="max-height:80px;max-width:100%" alt=""></div>{% endif %}
-      <form method="post" action="{{ url_for('settings_branding') }}" enctype="multipart/form-data" class="row">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="kind" value="{{ kind }}">
-        <input type="file" name="image" accept="image/png,image/jpeg" style="flex:1"><button class="btn sm">Upload</button>
-      </form>
-      {% if cur %}<form method="post" action="{{ url_for('branding_delete', kind=kind) }}" style="margin-top:4px"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn sm danger">Remove</button></form>{% endif %}
-      <div class="small muted">{{ hint }}</div>
-    </div>
-    {% endfor %}
-  </div>
+  <h3 style="margin-top:0">Logo (printed on reports and receipts)</h3>
+  <div style="border:1px solid var(--line);border-radius:8px;padding:8px;margin-bottom:6px;background:#fff;display:inline-block">
+    <img src="{{ url_for('branding_image', kind='logo') if logo else url_for('static', filename='sb_logo.png') }}?t={{ range(100000)|random }}" style="max-height:70px" alt=""></div>
+  <div class="small muted">{{ 'Custom logo uploaded.' if logo else 'Using the SB logo built into the software.' }} To use a different one, upload a PNG or JPG.</div>
+  <form method="post" action="{{ url_for('settings_branding') }}" enctype="multipart/form-data" class="row" style="margin-top:6px">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="kind" value="logo">
+    <input type="file" name="image" accept="image/png,image/jpeg" style="flex:1"><button class="btn sm">Upload</button>
+  </form>
+  {% if logo %}<form method="post" action="{{ url_for('branding_delete', kind='logo') }}" style="margin-top:4px"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn sm danger">Use built-in SB logo again</button></form>{% endif %}
 </div>
 <form method="post" class="card">
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 <h3 style="margin-top:0">Lab details (printed on every report)</h3>
 <div class="grid g2">
-  <div><label>Lab name</label><input name="lab_name" value="{{ settings.lab_name }}"></div>
-  <div><label>Tagline</label><input name="lab_tagline" value="{{ settings.lab_tagline }}"></div>
-  <div><label>Address</label><input name="lab_address" value="{{ settings.lab_address }}"></div>
+  <div style="grid-column:1/-1"><label>Lab name (printed in capitals on the letterhead)</label><input name="lab_name" value="{{ settings.lab_name }}"></div>
+  <div style="grid-column:1/-1"><label>Address</label><input name="lab_address" value="{{ settings.lab_address }}"></div>
+  <div><label>Mobile</label><input name="lab_mobile" value="{{ settings.lab_mobile }}"></div>
   <div><label>Phone</label><input name="lab_phone" value="{{ settings.lab_phone }}"></div>
-  <div><label>Email</label><input name="lab_email" value="{{ settings.lab_email }}"></div>
+  <div><label>Email (optional)</label><input name="lab_email" value="{{ settings.lab_email }}"></div>
   <div><label>Currency label</label><input name="currency" value="{{ settings.currency }}"></div>
-  <div><label>Consultant pathologist</label><input name="pathologist_name" value="{{ settings.pathologist_name }}"></div>
-  <div><label>Pathologist qualification</label><input name="pathologist_qualification" value="{{ settings.pathologist_qualification }}"></div>
-  <div><label>Lab technician (printed on reports)</label><input name="technician_name" value="{{ settings.technician_name }}"></div>
-  <div></div>
-  <div style="grid-column:1/-1"><label>Report footer / disclaimer</label><input name="report_footer" value="{{ settings.report_footer }}"></div>
+  <div style="grid-column:1/-1"><label>Message printed at the bottom left of every report</label><input name="report_footer" value="{{ settings.report_footer }}"></div>
 </div>
 <h3>Default commission for new referrers</h3>
 <div class="grid g4">
