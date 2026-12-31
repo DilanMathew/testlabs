@@ -29,11 +29,18 @@ def folders(conn):
 
 
 def _verify(path):
-    c = sqlite3.connect(path)
+    """True only for a readable, undamaged Balaji database file."""
+    try:
+        c = sqlite3.connect(path)
+    except sqlite3.Error:
+        return False
     try:
         ok = c.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
         c.execute("SELECT COUNT(*) FROM visits").fetchone()
+        c.execute("SELECT COUNT(*) FROM settings").fetchone()
         return ok
+    except sqlite3.Error:
+        return False
     finally:
         c.close()
 

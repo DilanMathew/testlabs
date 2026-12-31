@@ -30,6 +30,7 @@ jobs:
         run: |
           python tests/test_app.py
           python tests/test_upgrade.py
+          python tests/test_deep.py
 
       - name: Build app with PyInstaller
         run: pyinstaller packaging/BalajiXRays.spec --noconfirm --distpath dist --workpath build

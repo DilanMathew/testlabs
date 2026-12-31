@@ -238,7 +238,7 @@ def now():
 
 def connect():
     os.makedirs(DATA_DIR, exist_ok=True)
-    conn = sqlite3.connect(DB_PATH)
+    conn = sqlite3.connect(DB_PATH, timeout=30)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     return conn
@@ -368,6 +368,13 @@ def get_settings(conn=None):
     s = dict(DEFAULT_SETTINGS)
     s.update({r["key"]: r["value"] for r in rows})
     return s
+
+
+def begin_write(conn=None):
+    """Start a write that other PCs/users must wait for (serialises number generation)."""
+    conn = conn or get_db()
+    if not conn.in_transaction:
+        conn.execute("BEGIN IMMEDIATE")
 
 
 def next_number(prefix, table, column):

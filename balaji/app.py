@@ -11,7 +11,7 @@ from . import __version__
 from . import backup as bk
 from . import db as dbm
 from . import licence as lic
-from .db import get_db, get_settings, next_number, now
+from .db import begin_write, get_db, get_settings, next_number, now
 from .pdf_report import build_receipt, build_report
 from .catalog import SECTION_ORDER
 from .ranges import FLAG_LABEL, age_in_years, compute_flag, is_child, limits_for, range_text
@@ -155,6 +155,7 @@ def create_patient(form):
     f = patient_fields(form)
     if not f[0]:
         raise ValueError("Patient name is required")
+    begin_write()
     cur = get_db().execute(
         """INSERT INTO patients(patient_no, name, age, age_unit, gender, phone, email, address, created_at)
            VALUES (?,?,?,?,?,?,?,?,?)""", (next_number("P", "patients", "patient_no"), *f, now()))
@@ -215,6 +216,7 @@ def form_lookups():
 
 def save_visit(form, visit_id=None):
     db = get_db()
+    begin_write(db)          # one registration at a time, so visit / patient numbers never collide
     patient_id = fint(form.get("patient_id"))
     if not patient_id:
         patient_id = create_patient(form)
@@ -261,6 +263,8 @@ def save_visit(form, visit_id=None):
     discount = min(max(fnum(form.get("discount"), 0), 0), gross)
     net = gross - discount
     paid = max(fnum(form.get("paid_amount"), 0), 0)
+    if paid > net + 0.005:
+        raise ValueError(f"Amount paid ({paid:,.2f}) cannot be more than the net amount ({net:,.2f}).")
 
     # Commission %: the admin may override per visit; technicians always get the stored rate
     # (or the visit's existing rate when editing a visit for the same referrer).
@@ -338,7 +342,10 @@ def visit_new():
         except ValueError as e:
             db.rollback()
             flash(str(e), "error")
-    return render_template("visit_form.html", patient=patient, visit=None, sel_tests=set(), sel_pkgs=set(),
+    # after a refused save, keep everything the user had ticked
+    sel_tests = {fint(x) for x in request.form.getlist("test_ids")} if request.method == "POST" else set()
+    sel_pkgs = {fint(x) for x in request.form.getlist("package_ids")} if request.method == "POST" else set()
+    return render_template("visit_form.html", patient=patient, visit=None, sel_tests=sel_tests, sel_pkgs=sel_pkgs,
                            **form_lookups())
 
 
@@ -355,8 +362,13 @@ def visit_edit(vid):
             db.rollback()
             flash(str(e), "error")
     patient = db.execute("SELECT * FROM patients WHERE id=?", (visit["patient_id"],)).fetchone()
-    sel_pkgs = {r[0] for r in db.execute("SELECT package_id FROM visit_packages WHERE visit_id=?", (vid,))}
-    sel_tests = {r[0] for r in db.execute("SELECT test_id FROM visit_tests WHERE visit_id=? AND visit_package_id IS NULL", (vid,))}
+    if request.method == "POST":      # refused save: show what the user had chosen
+        sel_tests = {fint(x) for x in request.form.getlist("test_ids")}
+        sel_pkgs = {fint(x) for x in request.form.getlist("package_ids")}
+    else:
+        sel_pkgs = {r[0] for r in db.execute("SELECT package_id FROM visit_packages WHERE visit_id=?", (vid,))}
+        sel_tests = {r[0] for r in db.execute("SELECT test_id FROM visit_tests WHERE visit_id=? AND visit_package_id IS NULL",
+                                              (vid,))}
     return render_template("visit_form.html", patient=patient, visit=visit, sel_tests=sel_tests,
                            sel_pkgs=sel_pkgs, **form_lookups())
 
@@ -419,6 +431,11 @@ def visit_payment(vid):
     db = get_db()
     v = load_visit(vid)
     add = max(fnum(request.form.get("amount"), 0), 0)
+    due = round(v["net_amount"] - v["paid_amount"], 2)
+    if add <= 0 or add > due + 0.005:
+        flash(f"Payment not recorded: the amount must be more than 0 and not more than the balance due ({due:,.2f}).",
+              "error")
+        return redirect(url_for("visit_detail", vid=vid))
     db.execute("UPDATE visits SET paid_amount=paid_amount+?, payment_mode=COALESCE(?, payment_mode) WHERE id=?",
                (add, request.form.get("payment_mode") or None, vid))
     audit("payment", f"{v['visit_no']}: {add:.2f} by {request.form.get('payment_mode') or '-'}")

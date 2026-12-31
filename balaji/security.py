@@ -10,7 +10,7 @@ from .db import get_db, now
 ROLES = {"admin": "Doctor / Owner (full access)", "technician": "Technician / Reception"}
 
 # Pages anyone may open without logging in.
-PUBLIC_ENDPOINTS = {"login", "setup", "static", "ping"}
+PUBLIC_ENDPOINTS = {"login", "setup", "static", "ping", "branding_image"}   # logo is shown on the login page
 
 # Pages only the doctor/owner (admin) may open: money, referrers, catalog, settings, data.
 ADMIN_ENDPOINTS = {
