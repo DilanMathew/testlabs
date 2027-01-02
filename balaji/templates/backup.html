@@ -3,18 +3,21 @@
 <h1>Backup &amp; restore</h1>
 {% include "_admin_tabs.html" %}
 <div class="card">
-  {% if health.ok %}<div class="lockbar">✔ Backups are working. Last on this PC: {{ health.local_last }} · Last external: {{ health.external_last }}</div>
+  {% if health.ok %}<div class="lockbar">✔ Backups are working. Last on this PC: {{ health.local_last }} {% if settings.backup_dir %}· Last in {{ settings.backup_dir }}: {{ health.external_last }}{% endif %}</div>
   {% else %}<div class="flash error">{% for p in health.problems %}<div>{{ p }}</div>{% endfor %}</div>{% endif %}
-  <p>The software backs up automatically <b>once a day</b> while it is running, to this PC and to the external folder below. The last {{ settings.backup_keep }} backups are kept in each place.</p>
+  {% if settings.backup_dir and settings.backup_external_error %}<div class="flash error">The last backup to {{ settings.backup_dir }} failed: {{ settings.backup_external_error }}</div>{% endif %}
+  <p>The software backs up by itself <b>once a day</b>{% if settings.backup_after_report == '1' %} and <b>after every completed report</b>{% endif %}, on this PC{% if settings.backup_dir %} and in <b>{{ settings.backup_dir }}</b>{% endif %}. Each backup holds all the patients and reports, not only the last one.</p>
   <form method="post" class="grid" style="grid-template-columns:minmax(0,3fr) minmax(0,1fr) auto;align-items:end">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <div><label>External backup folder (USB drive or a Google Drive / OneDrive folder)</label>
-      <input name="backup_dir" value="{{ settings.backup_dir }}" placeholder="e.g. E:\BalajiBackup  or  C:\Users\Lab\Google Drive\BalajiBackup"></div>
-    <div><label>Backups to keep</label><input type="number" name="backup_keep" min="3" max="365" value="{{ settings.backup_keep }}"></div>
+    <div><label>Also save backups in this folder (optional)</label>
+      <input name="backup_dir" value="{{ settings.backup_dir }}" placeholder="e.g. D:\Backup Data"></div>
+    <div><label>Days of backups to keep</label><input type="number" name="backup_keep" min="3" max="365" value="{{ settings.backup_keep }}"></div>
     <div><button class="btn">Save</button></div>
+    <div style="grid-column:1/-1"><input type="hidden" name="after_report_present" value="1">
+      <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="backup_after_report" value="1" style="width:auto" {{ 'checked' if settings.backup_after_report == '1' }}> Back up after every completed report</label></div>
   </form>
   <form method="post" action="{{ url_for('backup_now') }}" style="margin-top:12px"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn">Back up now</button></form>
-  <p class="small muted">Data file: <code>{{ db_path }}</code>. Take the USB drive home once a week so a fire or theft at the lab cannot destroy both copies.</p>
+  <p class="small muted">Data file: <code>{{ db_path }}</code>. A backup folder on the same PC is lost if the PC is stolen or its disk fails, so copy it to a USB drive or Google Drive once a week.</p>
 </div>
 
 <div class="card">
@@ -27,7 +30,7 @@
 <h2>Available backups</h2>
 <div class="tablewrap"><table>
 <tr><th>Saved on</th><th>Where</th><th>File</th><th class="r">Size</th><th></th></tr>
-{% for b in backups %}<tr><td>{{ b.when }}</td><td>{{ b.where }}</td><td class="small">{{ b.name }}</td><td class="r">{{ b.size_kb }} KB</td>
+{% for b in backups %}<tr><td>{{ b.when }}</td><td>{{ 'This PC' if b.where == 'This PC' else settings.backup_dir }}</td><td class="small">{{ b.name }}</td><td class="r">{{ b.size_kb }} KB</td>
 <td class="row">
   <a class="btn sm sec" href="{{ url_for('backup_download', name=b.name, where=b.where) }}">Download</a>
   <form method="post" action="{{ url_for('backup_restore') }}" class="row" onsubmit="return window.confirm('Replace ALL current data with this backup from {{ b.when }}? A safety copy of the current data is saved first.')">

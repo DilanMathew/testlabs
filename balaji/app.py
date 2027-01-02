@@ -528,6 +528,8 @@ def results(vid):
             audit("results_saved", v["visit_no"])
             flash("Results saved", "ok")
         db.commit()
+        if request.form.get("action") == "complete" and get_settings().get("backup_after_report") == "1":
+            bk.after_report()
         return redirect(url_for("visit_detail", vid=vid))
     sections = report_sections(vid, v, live=True)
     saved = {r["parameter_id"]: r["value"] for r in db.execute("SELECT * FROM results WHERE visit_id=?", (vid,))}
@@ -1012,7 +1014,7 @@ def settings_page():
     db = get_db()
     if request.method == "POST":
         for k in dbm.DEFAULT_SETTINGS:
-            if k in request.form and k not in ("backup_dir", "backup_keep"):
+            if k in request.form and not k.startswith("backup_"):
                 dbm.set_setting(k, request.form[k].strip())
         if "allow_lan_present" in request.form:
             dbm.set_setting("allow_lan", "1" if request.form.get("allow_lan") else "0")
@@ -1088,12 +1090,25 @@ def licence_page():
 def backup_page():
     db = get_db()
     if request.method == "POST":
-        dbm.set_setting("backup_dir", request.form.get("backup_dir", "").strip())
+        try:
+            folder = bk.clean_folder(request.form.get("backup_dir"))
+        except ValueError as e:
+            flash(str(e), "error")
+            return redirect(url_for("backup_page"))
+        changed = folder != get_settings().get("backup_dir")
+        dbm.set_setting("backup_dir", folder)
+        if changed:                                  # the last backup time belongs to the old folder
+            dbm.set_setting("backup_external_last", "")
+            dbm.set_setting("backup_external_error", "")
+        if "after_report_present" in request.form:
+            dbm.set_setting("backup_after_report", "1" if request.form.get("backup_after_report") else "0")
         keep = fint(request.form.get("backup_keep"), 30)
         dbm.set_setting("backup_keep", str(min(max(keep, 3), 365)))
-        audit("backup_settings_saved", request.form.get("backup_dir", ""))
+        audit("backup_settings_saved", folder)
         db.commit()
-        flash("Backup settings saved. Click 'Back up now' to test the folder.", "ok")
+        flash("Backup settings saved", "ok")
+        if changed and folder:                       # try the new folder straight away
+            _flash_backup(bk.run_backup("new_folder"))
         return redirect(url_for("backup_page"))
     s = get_settings()
     month = date.today().strftime("%Y-%m")
@@ -1103,19 +1118,22 @@ def backup_page():
     summary = (f"{s['lab_name']} - monthly software check ({date.today():%d %b %Y})\n"
                f"Visits this month: {m['visits']}, patients: {m['patients']}, reports approved: {m['reports'] or 0}\n"
                f"Last backup on this PC: {health['local_last'] or 'never'}\n"
-               f"Last external backup: {health['external_last'] or 'never'}\n"
+               f"Last backup in the chosen folder: {health['external_last'] or ('never' if s['backup_dir'] else 'no folder set')}\n"
                f"Backup status: {'OK' if health['ok'] else 'ATTENTION - ' + ' '.join(health['problems'])}\n"
                f"Database size: {os.path.getsize(dbm.DB_PATH) // 1024} KB, software version {__version__}")
     return render_template("backup.html", backups=bk.list_backups(db), health=health, summary=summary,
                            db_path=dbm.DB_PATH)
 
 
+def _flash_backup(results):
+    for label, path, err in results:
+        where = "This PC" if label == "This PC" else (os.path.dirname(path) if path else "Your backup folder")
+        flash(f"{where}: {'backup FAILED - ' + err if err else 'backup saved'}", "error" if err else "ok")
+
+
 @app.route("/backup/now", methods=["POST"])
 def backup_now():
-    res = bk.run_backup("manual")
-    for label, path, err in res:
-        flash(f"{label}: {'saved ' + os.path.basename(path) if not err else 'FAILED - ' + err}",
-              "error" if err else "ok")
+    _flash_backup(bk.run_backup("manual"))
     return redirect(url_for("backup_page"))
 
 

@@ -133,10 +133,25 @@ check(b"Copy to send" in adm.get("/visits/1").data and not any(h in pdf_text("/v
 rl_config.pageCompression = 1
 
 # 7. backup + restore
-ext = os.path.join(TMP, "usb", "BalajiBackup"); os.makedirs(os.path.join(TMP, "usb"))
-post(adm, "/backup", {"backup_dir": ext, "backup_keep":"5"})
+import threading
+def wait_backup():                                   # the backup after a report runs in the background
+    for t in threading.enumerate():
+        if t.name == "report-backup": t.join(30)
+wait_backup()
+check(any(f.endswith("_report.db") for f in os.listdir(f"{D}/backups")), "no folder set: backup after each report is saved on this PC")
+with app.app_context():
+    from balaji.db import get_settings
+    h = bk.status(get_settings()); check(h["ok"], "the extra folder is optional: no warning without it")
+ext = os.path.join(TMP, "usb", "Backup Data"); os.makedirs(os.path.join(TMP, "usb"))
+n_pc = len(os.listdir(f"{D}/backups"))
+r = post(adm, "/backup", {"backup_dir": f' "{ext}" ', "backup_keep":"5"}, follow_redirects=True)
+check(connect().execute("select value from settings where key='backup_dir'").fetchone()[0] == ext, "path pasted with quotes is accepted")
+check(r.data.count(b"backup saved") == 2 and len(os.listdir(ext)) == 1 and len(os.listdir(f"{D}/backups")) == n_pc + 1, "saving the folder makes the first backup there at once")
 r = post(adm, "/backup/now", {}, page="/backup", follow_redirects=True)
-check(len(os.listdir(ext)) == 1 and len(os.listdir(f"{D}/backups")) == 1, "backup written to PC and external folder")
+check(len(os.listdir(ext)) == 2 and len(os.listdir(f"{D}/backups")) == n_pc + 2, "backup written to PC and external folder")
+for wrong in ("Backup Data", os.path.join(D, "backups")):
+    r = post(adm, "/backup", {"backup_dir": wrong, "backup_keep":"5"}, follow_redirects=True)
+    check((b"full folder path" in r.data or b"own folder" in r.data) and connect().execute("select value from settings where key='backup_dir'").fetchone()[0] == ext, f"unusable backup folder refused: {os.path.basename(wrong)}")
 from balaji.db import get_settings
 with app.app_context():
     check(bk.status(get_settings())["ok"], "backup health OK")
@@ -145,11 +160,47 @@ res = bk.run_backup("test"); check(any(e and "not found" in e for _,_,e in res),
 post(adm, "/backup", {"backup_dir": ext, "backup_keep":"5"})
 for i in range(7): bk.run_backup("test")
 check(len(os.listdir(ext)) <= 5, "old backups pruned to keep count")
+# a completed report is backed up by itself, and the backup holds that report
+import sqlite3
+def reports(folder): return sorted(f for f in os.listdir(folder) if f.endswith("_report.db"))
+check(reports(ext) == [], "no report backup in the folder yet")
+post(tech, "/visits/1/results", dict(form2, remarks="LAST PATIENT", action="draft")); wait_backup()
+check(reports(ext) == [], "saving unfinished results makes no backup")
+post(tech, "/visits/1/results", dict(form2, remarks="LAST PATIENT", action="complete")); wait_backup()
+got = reports(ext); check(len(got) == 1, "completing a report makes a backup in the chosen folder")
+x = sqlite3.connect(os.path.join(ext, got[0]))
+check(x.execute("select status, remarks from visits where id=1").fetchone() == ("Completed", "LAST PATIENT"), "that backup holds the report just completed")
+x.close()
+check(not [f for f in os.listdir(ext) if ".part" in f], "no half-written files left")
+post(adm, "/backup", {"backup_dir": ext, "backup_keep":"5", "after_report_present":"1"})
+post(tech, "/visits/1/results", dict(form2, action="complete")); wait_backup()
+check(len(reports(ext)) == 1, "backup after each report can be switched off")
+post(adm, "/backup", {"backup_dir": ext, "backup_keep":"5", "after_report_present":"1", "backup_after_report":"1"})
+# many reports a day never push out the older days
+for day in range(1, 11):
+    for n in range(25): open(os.path.join(ext, f"balaji_backup_202611{day:02d}_{n:06d}_report.db"), "w").close()
+open(os.path.join(ext, "balaji_backup_20261101_000000.db.part"), "w").close()
+open(os.path.join(ext, "holiday photo.jpg"), "w").close()
+daily = [f for f in os.listdir(ext) if f.endswith(".db") and not f.endswith("_report.db")]
+bk.run_backup("report"); left = reports(ext)
+days = [f[14:22] for f in left]
+check(len(left) == 23 and days.count("20261110") == 18 and [f"202611{d:02d}" in days for d in range(1, 11)] == [False]*6 + [True]*4,
+      f"newest 20 report backups kept, and the last one of each of 5 days ({len(left)})")
+check("balaji_backup_20261109_000024_report.db" in left, "the one kept for a day is its last")
+check(all(f in os.listdir(ext) for f in daily), "report backups never push out the daily ones")
+check("holiday photo.jpg" in os.listdir(ext) and not [f for f in os.listdir(ext) if ".part" in f], "other files in the folder are never touched")
+for f in left:
+    if f.startswith("balaji_backup_202611"): os.remove(os.path.join(ext, f))
+# closed before the backup finished: done at the next start
+c = connect(); c.execute("update settings set value='2026-01-01 00:00:00' where key='backup_local_last'"); check(bk._due(c) == "auto", "daily backup due")
+c.execute("update settings set value=? where key='backup_local_last'", (str(date.today()) + " 00:00:00",))
+late = bk._due(c); c.execute("update visits set reported_at=null"); check(late in ("report", "auto") and bk._due(c) in (None, "auto"), "missed report backup is made at the next start")
+c.rollback(); c.close()
 post(tech, "/visits/new", {"name":"After Backup","referral_type":"Self","test_ids":["2"]})
 n_before = connect().execute("select count(*) from visits").fetchone()[0]
 name = sorted(os.listdir(ext))[-1]
 # a backup taken BEFORE the "After Backup" visit: use the earliest in local
-lst = [b for b in bk.list_backups(connect()) if b["where"]=="This PC"]
+lst = [b for b in bk.list_backups(connect()) if b["where"]=="This PC" and not b["name"].endswith("_report.db")]
 target = lst[-1]  # oldest
 r = post(adm, "/backup/restore", {"name": target["name"], "where": "This PC", "confirm":"nope"}, page="/backup", follow_redirects=True)
 check(b"Type RESTORE" in r.data, "restore needs confirmation")

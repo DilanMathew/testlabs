@@ -31,7 +31,7 @@ The data lives in `C:\ProgramData\BalajiXRays` and is **kept if the software is 
 ### First-time setup (inside the app)
 1. Create the **doctor / owner** account. This name is printed as "approved by" on reports.
 2. **Admin → Lab settings & logo**: lab name, address and pathologist, then upload the **logo** and **signature**. For the signature, sign on white paper, photograph it and crop it tightly.
-3. **Admin → Backup & restore**: set the external folder (for example `E:\BalajiBackup` on a USB drive that stays plugged in, or a Google Drive/OneDrive folder), then click **Back up now** to test it.
+3. **Admin → Backup & restore**: if you want a second copy, paste the folder path (for example `D:\Backup Data`, a USB drive, or a Google Drive/OneDrive folder) and click **Save**. The first backup is made straight away, so you see at once if the folder works. The folder is optional.
 4. **Admin → Users**: add a login for each technician or receptionist.
 5. **Hospitals / Doctors**: add referrers and their commission %.
 6. **Tests**: check prices, and have the pathologist **verify every reference range** against the lab's analyser and reagent kit inserts.
@@ -56,10 +56,11 @@ Tick **Admin → Lab settings → Allow other computers…**, then restart the s
 | Change prices, tests, packages, settings, users, backup, licence | ✔ | ✖ |
 
 ## C. Backups and restore
-- An automatic backup runs every day while the software is running, to `C:\ProgramData\BalajiXRays\backups` **and** the external folder. The last 30 are kept in each.
+- A backup is made every day while the software is running **and after every completed report** (this can be switched off). It goes to `C:\ProgramData\BalajiXRays\backups` and, if set, to the folder you chose. Every backup holds all the data.
+- Kept in each place: the last 30 daily and manual backups, the newest 20 taken after reports, and the last one of each day for 30 days.
 - The dashboard shows a red warning if a backup has not worked for 2 days (for example, the USB drive was unplugged).
 - **Admin → Backup & restore → Restore**: pick a backup and type `RESTORE`. A safety copy of the current data is saved first.
-- Take the USB drive home once a week.
+- A backup folder on the same PC does not help if the PC is stolen or its disk fails. Copy it to a USB drive or Google Drive once a week.
 - **Monthly check message**: copy it from the Backup page and send it on WhatsApp as your monthly support update.
 
 ---

@@ -217,7 +217,8 @@ DEFAULT_SETTINGS = {
     "paper_bottom_cm": "5.4",
     "default_doctor_commission": "10",
     "default_hospital_commission": "15",
-    "backup_dir": "",            # external folder: USB drive or a cloud-synced folder
+    "backup_dir": "",            # optional second folder: another drive, USB drive or a cloud-synced folder
+    "backup_after_report": "1",  # also back up after every completed report
     "backup_keep": "30",         # number of daily backups kept in each folder
     "allow_lan": "0",            # 1 = other PCs on the lab network may connect
 }
