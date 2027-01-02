@@ -91,6 +91,47 @@ check(pdf2.data[:4] == b"%PDF" and "_v" not in pdf2.headers["Content-Disposition
 check(adm.get("/visits/1/amend").status_code == 404, "amend workflow removed")
 rc = adm.get("/visits/1/receipt.pdf"); check(rc.data[:4]==b"%PDF", "receipt with logo")
 
+# 6b. the lab's printed letterhead paper: only the patient details and results are printed, in big letters
+from reportlab import rl_config
+rl_config.pageCompression = 0                       # so the text can be read back from the PDF
+def pdf_text(url): return adm.get(url).data
+def sizes(pdf): return [float(x) for x in re.findall(rb"/F\d+ ([\d.]+) Tf", pdf)]
+def text_heights(pdf):                               # every text on the sheets with its height from the bottom, in cm
+    out, y, saved, base = [], 0.0, [], 0.0
+    for m in re.finditer(rb"^(q|Q)$|\b(q|Q)\b(?= )|1 0 0 1 [-\d.]+ ([-\d.]+) (cm|Tm)|\(((?:\\.|[^\\)])*)\) Tj", pdf, re.M):
+        op = m[1] or m[2]
+        if op == b"q": saved.append(y)
+        elif op == b"Q": y = saved.pop()
+        elif m[4] == b"cm": y += float(m[3])
+        elif m[4] == b"Tm": base = float(m[3])
+        else: out.append((m[5], (y + base) / 28.35))
+    return out
+HEAD = [b"V.E. ROAD", b"2337586", b"LABORATORY TECHNOLOGIST", b"For BALAJI X RAYS"]
+paper = pdf_text("/visits/1/report.pdf"); copy = pdf_text("/visits/1/report.pdf?letterhead=1")
+check(b"Priya" in paper and b"LABORATORY REPORT" in paper and not any(h in paper for h in HEAD) and b"/Subtype /Image" not in paper,
+      "letterhead paper: details and results only, no heading, logo or signature block")
+check(all(h in copy for h in HEAD) and b"/Subtype /Image" in copy, "copy to send has the full letterhead")
+check(all(h in pdf_text("/visits/1/receipt.pdf").replace(b"AUTHORISED SIGNATORY", HEAD[2]) for h in HEAD), "receipt still draws its letterhead (plain paper)")
+low = [t for t, cm_up in text_heights(paper) if cm_up < 5.2 and b"Page " not in t and b"Speedy Recovery" not in t]
+high = [t for t, cm_up in text_heights(paper) if cm_up > 29.7 - 3.5]
+check(len(text_heights(paper)) > 60 and not low and not high, "nothing printed over the heading or the signature block")
+check([t for t, cm_up in text_heights(copy) if cm_up > 29.7 - 3.5], "(the same check does see the drawn heading)")
+r = post(tech, "/visits/new", {"name":"Short","age":"30","gender":"Male","referral_type":"Self","test_ids":["1"],"paid_amount":"0"})
+vs = int(r.headers["Location"].rsplit("/", 1)[1])
+one = connect().execute("select id from parameters where test_id=1").fetchall()
+post(tech, f"/visits/{vs}/results", dict({f"p_{p['id']}": "14" for p in one}, action="complete"))
+short = pdf_text(f"/visits/{vs}/report.pdf")
+check(13.5 in sizes(short) and short.count(b"/Type /Page\n") == 1, "short report: 13.5 pt letters on one sheet")
+base = {k: str(v) for k, v in connect().execute("select key, value from settings").fetchall()}
+post(adm, "/settings", dict(base, report_paper="plain"))
+check(all(h in pdf_text("/visits/1/report.pdf") for h in HEAD) and b"Copy to send" not in adm.get("/visits/1").data, "plain paper setting: letterhead is drawn")
+for top, bottom in [("abc", ""), ("99", "99"), ("-5", "0"), ("3,8", "5,6"), ("nan", "inf")]:
+    post(adm, "/settings", dict(base, paper_top_cm=top, paper_bottom_cm=bottom))
+    check(pdf_text("/visits/1/report.pdf")[:4] == b"%PDF", f"letterhead space {top!r}/{bottom!r}: report still prints")
+post(adm, "/settings", base)
+check(b"Copy to send" in adm.get("/visits/1").data and not any(h in pdf_text("/visits/1/report.pdf") for h in HEAD), "letterhead paper setting restored")
+rl_config.pageCompression = 1
+
 # 7. backup + restore
 ext = os.path.join(TMP, "usb", "BalajiBackup"); os.makedirs(os.path.join(TMP, "usb"))
 post(adm, "/backup", {"backup_dir": ext, "backup_keep":"5"})
@@ -114,7 +155,7 @@ r = post(adm, "/backup/restore", {"name": target["name"], "where": "This PC", "c
 check(b"Type RESTORE" in r.data, "restore needs confirmation")
 r = post(adm, "/backup/restore", {"name": target["name"], "where": "This PC", "confirm":"RESTORE"}, page="/backup")
 n_after = connect().execute("select count(*) from visits").fetchone()[0]
-check(n_before == 2 and n_after == 1, f"restore brought back old data ({n_before}->{n_after})")
+check(n_before == 3 and n_after == 2 and not connect().execute("select 1 from patients where name='After Backup'").fetchone(), f"restore brought back old data ({n_before}->{n_after})")
 check(adm.get("/").status_code == 302, "logged out after restore")
 post(adm, "/login", {"username":"doc","password":"secret123"})
 check(adm.get("/").status_code == 200, "admin logs in again after restore")

@@ -7,6 +7,7 @@
     <a class="btn sec" target="_blank" href="{{ url_for('receipt_pdf', vid=v.id) }}">Receipt PDF</a>
     <a class="btn {{ 'sec' if ready else '' }}" href="{{ url_for('results', vid=v.id) }}">{{ 'Edit results' if ready else 'Enter results' }}</a>
     <a class="btn" target="_blank" href="{{ url_for('report_pdf', vid=v.id) }}">Report PDF</a>
+    {% if settings.report_paper == 'letterhead' %}<a class="btn sec" target="_blank" href="{{ url_for('report_pdf', vid=v.id, letterhead=1) }}" title="A copy with the letterhead, to send by WhatsApp or email">Copy to send</a>{% endif %}
   </div>
 </div>
 <div class="grid g3">

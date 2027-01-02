@@ -211,6 +211,10 @@ DEFAULT_SETTINGS = {
     "technician_name": "",
     "currency": "Rs.",
     "report_footer": "We Wish You A Speedy Recovery.",
+    "report_paper": "letterhead",    # letterhead = the lab's printed paper, plain = plain A4 (letterhead is drawn)
+    "receipt_paper": "plain",
+    "paper_top_cm": "3.5",           # blank space for the printed letterhead
+    "paper_bottom_cm": "5.4",
     "default_doctor_commission": "10",
     "default_hospital_commission": "15",
     "backup_dir": "",            # external folder: USB drive or a cloud-synced folder

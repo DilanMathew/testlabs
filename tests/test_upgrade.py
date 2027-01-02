@@ -22,6 +22,7 @@ c.execute("update parameters set ref_low=150000, ref_high=450000 where name='Pla
 c.execute("update parameters set ref_low=0, ref_high=15 where name='E.S.R. - 60 mts'")
 c.execute("update tests set report_note='old note' where code='MANTOUX'")
 c.execute("update settings set value='2' where key='catalog_version'")
+c.execute("delete from settings where key in ('report_paper','receipt_paper','paper_top_cm','paper_bottom_cm')")
 c.commit(); c.close()
 
 dbm.init_db()                                                                     # what happens when the new version starts
@@ -46,6 +47,8 @@ check(tuple(c.execute("select ref_low, ref_high from parameters where name='Plat
 check(c.execute("select count(*) from parameters where name like 'E.S.R.%' and (ref_low is not null or ref_high is not null)").fetchone()[0] == 0,
       "ESR has no range")
 check(c.execute("select report_note from tests where code='MANTOUX'").fetchone()[0] == "", "Mantoux note removed")
+s = dict(c.execute("select key, value from settings").fetchall())
+check(s["report_paper"] == "letterhead" and s["receipt_paper"] == "plain", "reports switch to the printed letterhead paper on update")
 dbm.init_db()                                                                     # running again changes nothing
 check(c.execute("select count(*) from parameters where name like '%GGT%'").fetchone()[0] == 2, "upgrade runs only once")
 print(f"ALL {len(ok)} UPGRADE CHECKS PASSED")

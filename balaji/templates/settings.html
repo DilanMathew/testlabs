@@ -25,6 +25,17 @@
   <div><label>Currency label</label><input name="currency" value="{{ settings.currency }}"></div>
   <div style="grid-column:1/-1"><label>Message printed at the bottom left of every report</label><input name="report_footer" value="{{ settings.report_footer }}"></div>
 </div>
+<h3>Paper in the printer</h3>
+<div class="grid g4">
+  {% for key, lbl in [('report_paper','Reports'),('receipt_paper','Receipts')] %}
+  <div><label>{{ lbl }} are printed on</label><select name="{{ key }}">
+    <option value="letterhead" {{ 'selected' if settings[key]=='letterhead' }}>Our printed letterhead paper</option>
+    <option value="plain" {{ 'selected' if settings[key]!='letterhead' }}>Plain A4 paper</option></select></div>
+  {% endfor %}
+  <div><label>Letterhead: blank space at the top (cm)</label><input type="number" step="0.1" min="1" max="9" name="paper_top_cm" value="{{ settings.paper_top_cm }}"></div>
+  <div><label>Letterhead: blank space at the bottom (cm)</label><input type="number" step="0.1" min="1" max="9" name="paper_bottom_cm" value="{{ settings.paper_bottom_cm }}"></div>
+</div>
+<p class="small muted">On letterhead paper only the patient details and results are printed. If they touch the printed heading, increase the top space. If they touch “For {{ settings.lab_name }}”, increase the bottom space.</p>
 <h3>Default commission for new referrers</h3>
 <div class="grid g4">
   <div><label>Doctor %</label><input type="number" step="0.01" name="default_doctor_commission" value="{{ settings.default_doctor_commission }}"></div>

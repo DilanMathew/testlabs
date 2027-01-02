@@ -553,7 +553,10 @@ def report_pdf(vid):
     v = load_visit(vid)
     patient = db.execute("SELECT * FROM patients WHERE id=?", (v["patient_id"],)).fetchone()
     sections = report_sections(vid, v)
-    pdf = build_report(get_settings(), v, patient, referred_by(v), sections, **_branding())
+    settings = get_settings()
+    # ?letterhead=1 always draws the letterhead (a copy to send by WhatsApp or email)
+    preprinted = settings.get("report_paper") == "letterhead" and not request.args.get("letterhead")
+    pdf = build_report(settings, v, patient, referred_by(v), sections, preprinted=preprinted, **_branding())
     safe = "".join(c for c in patient["name"] if c.isalnum() or c in " -_").strip().replace(" ", "_")
     return _pdf_response(pdf, f"{v['visit_no']}_{safe}.pdf", request.args.get("download"))
 
@@ -567,7 +570,9 @@ def receipt_pdf(vid):
     lines = [(f"Package: {p['name']}", p["price"]) for p in pkgs]
     lines += [(t["name"] if f"({t['code']})" in t["name"] else f"{t['name']} ({t['code']})", t["price"])
               for t in tests if not t["visit_package_id"]]
-    pdf = build_receipt(get_settings(), v, patient, referred_by(v), lines, logo_path=branding_file("logo"))
+    settings = get_settings()
+    pdf = build_receipt(settings, v, patient, referred_by(v), lines, logo_path=branding_file("logo"),
+                        preprinted=settings.get("receipt_paper") == "letterhead")
     return _pdf_response(pdf, f"Receipt_{v['visit_no']}.pdf", request.args.get("download"))
 
 
