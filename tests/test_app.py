@@ -130,6 +130,25 @@ for top, bottom in [("abc", ""), ("99", "99"), ("-5", "0"), ("3,8", "5,6"), ("na
     check(pdf_text("/visits/1/report.pdf")[:4] == b"%PDF", f"letterhead space {top!r}/{bottom!r}: report still prints")
 post(adm, "/settings", base)
 check(b"Copy to send" in adm.get("/visits/1").data and not any(h in pdf_text("/visits/1/report.pdf") for h in HEAD), "letterhead paper setting restored")
+# every category starts on a new page, also when the page before it has room left
+from balaji.pdf_report import build_report
+def pages_of(pdf): return [[t for t, _ in text_heights(m)] for m in re.findall(rb"stream\r?\n(.*?)endstream", pdf, re.S) if b" Tj" in m]
+def test_(name, category, n): return dict(name=name, category=category, note="", rows=[dict(name=f"{name} {i}", value="5", unit="%", low=1, high=9, ref_text="", normal_value="", flag="") for i in range(n)])
+c = connect(); V, PT = (dict(c.execute(f"select * from {t} where id=1").fetchone()) for t in ("visits", "patients")); c.close()
+def layout(*sections, **kw):
+    pg = pages_of(build_report(base, V, PT, "Self", list(sections), **kw))
+    return pg, [[t.decode() for t in p if t.isupper() and t.decode() in CATS] for p in pg]
+CATS = ["HAEMATOLOGY", "BIOCHEMISTRY", "SEROLOGY", "MY OWN", "SECOND OWN"]
+for kw in (dict(preprinted=True), dict()):
+    pg, heads = layout(*[test_(f"Blood {k}", "Haematology", 12) for k in range(4)], test_("Sugar", "Biochemistry", 1), test_("Widal", "Serology", 4), **kw)
+    check(heads == [["HAEMATOLOGY"], [], ["BIOCHEMISTRY"], ["SEROLOGY"]], f"Haematology takes 2 pages, then Biochemistry and Serology start on their own pages {heads}")
+    check(all(any(b"Blood" in t for t in p) for p in pg[:2]) and not any(b"Blood" in t for p in pg[2:] for t in p), "no Haematology result on another category's page")
+    check([b"Priya" in p for p in pg] == [True, False, True, True] and all(any(b"Priya  -  " in t and f"Page {i} of 4".encode() in t for t in p) for i, p in enumerate(pg, 1)),
+          "patient details at the start of every category, and name with page number on every sheet")
+    check([b"*** End of Report ***" in p for p in pg] == [False, False, False, True], "End of Report only on the last page")
+pg, heads = layout(test_("A", "My own", 2), test_("B", "Second own", 2), test_("C", "My own", 2), preprinted=True)
+check(heads == [["MY OWN"], ["SECOND OWN"]], "tests of a category the lab added itself stay together")
+check(len(layout(test_("Hb", "Haematology", 1), preprinted=True)[0]) == 1 and len(layout(preprinted=True)[0]) == 1, "one category or no results: one page, no blank sheet")
 rl_config.pageCompression = 1
 
 # 7. backup + restore

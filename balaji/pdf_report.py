@@ -14,7 +14,6 @@ the page allows, so a short report fills the sheet instead of leaving it half em
 import os
 import sys
 from io import BytesIO
-from itertools import groupby
 from math import isfinite
 from xml.sax.saxutils import escape
 
@@ -25,7 +24,7 @@ from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import cm
 from reportlab.lib.utils import ImageReader
 from reportlab.pdfbase.pdfmetrics import stringWidth
-from reportlab.platypus import KeepTogether, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+from reportlab.platypus import KeepTogether, PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 from reportlab.platypus.doctemplate import LayoutError
 
 from .ranges import range_text
@@ -197,8 +196,11 @@ def _space(settings, key, default):
     return min(max(value, 1.0), 9.0) * cm
 
 
-def _render(settings, title, story_for, looks, preprinted, logo_path, patient_name, visit_no, footer_label):
-    """Build the PDF with the first look (best first) that needs no more pages than the last, basic one."""
+def _render(settings, title, parts, looks, preprinted, logo_path, patient_name, visit_no, footer_label):
+    """
+    parts: functions look -> flowables. Each part starts on a new page, in the first look (best first) that needs
+    no more pages for it than the last, basic one.
+    """
     who = patient_name                      # shortened so it never reaches the signature block on the right
     while who and stringWidth(who, "Helvetica", 9) > 4.5 * cm:
         who = who[:-1]
@@ -208,30 +210,40 @@ def _render(settings, title, story_for, looks, preprinted, logo_path, patient_na
     else:
         top, bottom = 3.75 * cm, 3.9 * cm
 
-    def build(look, pages=None):
-        """pages=None: only count the pages (nothing is drawn around the text, which is much faster)."""
+    def build(story, pages=None):
+        """-> (number of pages, PDF). pages=None: only to count (nothing is drawn around the text: much faster)."""
         def page_line(n):
             return f"{who}{visit_no}  -  Page {n} of {pages}" if pages > 1 else f"Page {n}"
         buf = BytesIO()
         doc = SimpleDocTemplate(buf, pagesize=A4, leftMargin=MARGIN_X, rightMargin=MARGIN_X, topMargin=top,
                                 bottomMargin=bottom, title=title, author=settings.get("lab_name", ""))
         if pages is None:
-            doc.build(story_for(look))
-            return doc.page
-        draw = (_preprinted(settings, page_line, pages) if preprinted
-                else _letterhead(settings, logo_path, page_line, footer_label))
-        doc.build(story_for(look), onFirstPage=draw, onLaterPages=draw)
-        return buf.getvalue()
+            doc.build(story)
+        else:
+            draw = (_preprinted(settings, page_line, pages) if preprinted
+                    else _letterhead(settings, logo_path, page_line, footer_label))
+            doc.build(story, onFirstPage=draw, onLaterPages=draw)
+        return doc.page, buf.getvalue()
 
-    allowed = build(looks[-1])
-    for look in looks[:-1]:
-        try:
-            n = build(look)
+    def best_look(part):
+        allowed, _ = build(part(looks[-1]))
+        for look in looks[:-1]:
+            try:
+                n, _ = build(part(look))
+            except LayoutError:             # something too big for the page at this size: try smaller letters
+                continue
             if n <= allowed:
-                return build(look, n)
-        except LayoutError:                 # something too big for the page at this size: try smaller letters
-            continue
-    return build(looks[-1], allowed)
+                return look, n
+        return looks[-1], allowed
+
+    chosen = [(part, *best_look(part)) for part in parts]
+
+    def story():
+        out = []
+        for part, look, _ in chosen:
+            out += ([PageBreak()] if out else []) + part(look)
+        return out
+    return build(story(), sum(n for _, _, n in chosen))[1]
 
 
 def _fmt_date(ts):
@@ -352,33 +364,31 @@ def _results_table(look, items, header, cols):
     return t
 
 
-def _report_story(look, visit, patient, referred_by, printed):
+def _category_story(look, visit, patient, referred_by, category, tests, last):
+    """One category (Haematology, Biochemistry, ...). It has its own sheets, so the patient details are repeated."""
     story = [_patient_box(look, visit, patient, referred_by, "DATE",
                           _fmt_date(visit["reported_at"] or visit["visit_date"])),
              Paragraph("LABORATORY REPORT", look.title)]
-    cols = _columns(look, printed)
-    for category, tests in groupby(printed, key=lambda s: s.get("category") or "Other"):
-        heading = [_section_heading(look, category), Spacer(1, 3 * look.spread)]
-        first = True
-        for s in tests:
-            rows = [r for r in s["rows"] if str(r["value"] or "").strip()]
-            items = []
-            if len(rows) > 1:
-                items.append(("test", s["name"]))
-                rows = [dict(r, indent=True) for r in rows]
-            items += [("row", r) for r in rows]
-            parts = [_results_table(look, items, first, cols)]
-            if s.get("note"):
-                parts += _note_flowables(look, s["note"])
-            if first:                      # keep the section heading with its first test
-                parts = heading + parts
-            story.append(KeepTogether(parts))
-            first = False
-        story.append(Spacer(1, 8))
+    cols = _columns(look, tests)
+    for i, s in enumerate(tests):
+        rows = [r for r in s["rows"] if str(r["value"] or "").strip()]
+        items = []
+        if len(rows) > 1:
+            items.append(("test", s["name"]))
+            rows = [dict(r, indent=True) for r in rows]
+        items += [("row", r) for r in rows]
+        block = [_results_table(look, items, i == 0, cols)]
+        if s.get("note"):
+            block += _note_flowables(look, s["note"])
+        if i == 0:                         # keep the category heading with its first test
+            block = [_section_heading(look, category), Spacer(1, 3 * look.spread)] + block
+        story.append(KeepTogether(block))
 
-    if visit["remarks"]:
-        story += [Paragraph(f"<b>Remarks:</b> {escape(visit['remarks'])}", look.cell), Spacer(1, 4)]
-    story.append(Paragraph("<para alignment='center'>*** End of Report ***</para>", look.small))
+    if last:
+        story.append(Spacer(1, 8))
+        if visit["remarks"]:
+            story += [Paragraph(f"<b>Remarks:</b> {escape(visit['remarks'])}", look.cell), Spacer(1, 4)]
+        story.append(Paragraph("<para alignment='center'>*** End of Report ***</para>", look.small))
     return story
 
 
@@ -386,13 +396,20 @@ def build_report(settings, visit, patient, referred_by, sections, logo_path=None
     """
     sections: list of dicts {name, category, note, rows:[{name, value, unit, low, high,
                                                          ref_text, normal_value, flag}]},
-              already in report-section order.
+              already in report-section order. Every category starts on a new page.
     preprinted: True = for the lab's printed letterhead paper, False = draw the letterhead too.
     Returns PDF bytes.
     """
     printed = [s for s in sections if any(str(r["value"] or "").strip() for r in s["rows"])]
-    return _render(settings, f"Lab Report {visit['visit_no']}",
-                   lambda look: _report_story(look, visit, patient, referred_by, printed),
+    groups = {}
+    for s in printed:
+        groups.setdefault(s.get("category") or "Other", []).append(s)
+    groups = list(groups.items()) or [("", [])]
+
+    def part(i):
+        return lambda look: _category_story(look, visit, patient, referred_by, *groups[i], last=i == len(groups) - 1)
+    parts = [part(i) for i in range(len(groups))]
+    return _render(settings, f"Lab Report {visit['visit_no']}", parts,
                    [Look(*size) for size in SIZES], preprinted, logo_path, patient["name"], visit["visit_no"],
                    "LABORATORY TECHNOLOGIST")
 
@@ -400,7 +417,7 @@ def build_report(settings, visit, patient, referred_by, sections, logo_path=None
 def build_receipt(settings, visit, patient, referred_by, lines, logo_path=None, preprinted=False):
     """Payment receipt. lines: list of (description, amount)."""
     return _render(settings, f"Receipt {visit['visit_no']}",
-                   lambda look: _receipt_story(look, settings, visit, patient, referred_by, lines),
+                   [lambda look: _receipt_story(look, settings, visit, patient, referred_by, lines)],
                    [BASE], preprinted, logo_path, patient["name"], visit["visit_no"], "AUTHORISED SIGNATORY")
 
 
